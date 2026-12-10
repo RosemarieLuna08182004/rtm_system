@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { IndexChapter, IndexTerm, studyApi, TermIndex } from "@/services/api";
 import { errorMessageFrom } from "@/utils/errors";
+import { readOffline, saveOffline } from "@/utils/offlineCache";
 import { useAuth } from "../../useAuth";
 
 // One shared, cached copy of the term index for Home, Search and progress.
@@ -16,7 +17,14 @@ const loadIndex = (userId: number, force: boolean): Promise<TermIndex> => {
     .then((data) => {
       const safe: TermIndex = { chapters: data?.chapters ?? [], terms: data?.terms ?? [] };
       cache = { userId, at: Date.now(), data: safe };
+      saveOffline(`index.${userId}`, safe);
       return safe;
+    })
+    // No internet: use the copy saved on the phone, if there is one.
+    .catch(async (err) => {
+      const saved = await readOffline<TermIndex>(`index.${userId}`);
+      if (saved) return saved;
+      throw err;
     })
     .finally(() => { inFlight = null; });
   inFlight = { userId, promise };

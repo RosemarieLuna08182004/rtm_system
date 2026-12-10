@@ -31,49 +31,68 @@ export const BookmarkButton: SFC<BookmarkButtonProps> = memo(
     // Local copy of the server state. The row Id is kept after the first bookmark so
     // later taps toggle the same row instead of creating a new one.
     const [isBookmark, setIsBookmark] = useState<boolean>(Status === TermStatus.bookmark);
-    const [userTermsId, setUserTermsId] = useState<number>(UserTermsId);
-    const [isLoading, setIsLoading] = useState(false);
+    // The icon changes the moment it is tapped; saving happens in the background.
+    const isLoading = false;
     const pendingRef = useRef(false);
+    const wantedRef = useRef<boolean>(Status === TermStatus.bookmark);
+    const savedRef = useRef<boolean>(Status === TermStatus.bookmark);
     const BookmarkIcons = isBookmark ? BookmarkIcon : BookmarkOutlineIcon;
 
     // Sync when fresh data arrives from the API.
-    useEffect(() => { setIsBookmark(Status === TermStatus.bookmark); }, [Status]);
-    useEffect(() => { if (UserTermsId) setUserTermsId(UserTermsId); }, [UserTermsId]);
+    useEffect(() => {
+      if (pendingRef.current) return;
+      const value = Status === TermStatus.bookmark;
+      setIsBookmark(value);
+      wantedRef.current = value;
+      savedRef.current = value;
+    }, [Status]);
+    const idRef = useRef<number>(UserTermsId);
+    useEffect(() => { if (UserTermsId) idRef.current = UserTermsId; }, [UserTermsId]);
 
     const saveBookmark = useCallback(async (bookmarked: boolean): Promise<void> => {
-      if (userTermsId) {
-        await bookmarkApi.setStatus(userTermsId, bookmarked);
+      if (idRef.current) {
+        await bookmarkApi.setStatus(idRef.current, bookmarked);
         return;
       }
       // No row yet: create (or reuse) it, then apply the requested state.
       const newId = await bookmarkApi.bookmark(TermId, UserId);
-      if (newId) setUserTermsId(newId);
+      if (newId) idRef.current = newId;
       if (!bookmarked && newId) await bookmarkApi.setStatus(newId, false);
-    }, [userTermsId, TermId, UserId]);
+    }, [TermId, UserId]);
+
+    // Saves until the server matches the last tap, so quick repeated taps never get lost
+    // and never wait for each other.
+    const flush = useCallback(async () => {
+      if (pendingRef.current) return;
+      pendingRef.current = true;
+      try {
+        while (wantedRef.current !== savedRef.current) {
+          const target = wantedRef.current;
+          await saveBookmark(target);
+          savedRef.current = target;
+          updateBookmarkStatus(TermId, UserId, target);
+          incrementBookmarkVersion(target ? 'add' : 'remove');
+          if (!target) OnUnbookmark?.();
+        }
+      } catch (error: any) {
+        wantedRef.current = savedRef.current;
+        setIsBookmark(savedRef.current); // back to what the server has
+        Alert.alert(ErrorTitle.m0001, errorMessageFrom(error));
+      } finally {
+        pendingRef.current = false;
+      }
+    }, [saveBookmark, TermId, UserId, updateBookmarkStatus, incrementBookmarkVersion, OnUnbookmark]);
 
     const handleBookmarkToggle = useCallback(
-      async (event: GestureResponderEvent) => {
+      (event: GestureResponderEvent) => {
         event.stopPropagation?.();
-        if (pendingRef.current || !TermId || !UserId) return;
-        pendingRef.current = true;
-
-        const next = !isBookmark;
-        setIsBookmark(next); // optimistic
-        if (!NoLoading) setIsLoading(true);
-        try {
-          await saveBookmark(next);
-          updateBookmarkStatus(TermId, UserId, next);
-          incrementBookmarkVersion(next ? 'add' : 'remove');
-          if (!next) OnUnbookmark?.();
-        } catch (error: any) {
-          setIsBookmark(!next); // revert to the server state
-          Alert.alert(ErrorTitle.m0001, errorMessageFrom(error));
-        } finally {
-          pendingRef.current = false;
-          if (!NoLoading) setIsLoading(false);
-        }
+        if (!TermId || !UserId) return;
+        const next = !wantedRef.current;
+        wantedRef.current = next;
+        setIsBookmark(next);
+        flush();
       },
-      [isBookmark, TermId, UserId, NoLoading, saveBookmark, updateBookmarkStatus, incrementBookmarkVersion, OnUnbookmark]
+      [TermId, UserId, flush]
     );
 
     const canToggle = Status === TermStatus.bookmark || Status === TermStatus.unbookmark;

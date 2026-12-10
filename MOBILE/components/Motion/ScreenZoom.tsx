@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeInDown, FadeOutDown, ReduceMotion, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { usePreferences } from '@/context/PreferencesProvider';
+import { markScreenOpened } from './FadeInItem';
 
 // Pinch with two fingers to magnify any screen (up to 300%), drag with two fingers to move
 // around. While zoomed, a small bar at the bottom zooms in/out or resets.
@@ -19,6 +20,10 @@ export const ScreenZoom: React.FC<{ children: React.ReactNode }> = ({ children }
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  // Mark the moment a new screen opens, during this render (before the screen's rows mount),
+  // so list rows animate as the screen opens and not while scrolling later.
+  const lastPath = useRef('');
+  if (lastPath.current !== pathname) { lastPath.current = pathname; markScreenOpened(); }
 
   const scale = useSharedValue(1);
   const tx = useSharedValue(0);

@@ -18,10 +18,10 @@ import { IllustratedTerm, IndexTerm, studyApi } from "@/services/api"
 const NO_ILLUSTRATIONS: IllustratedTerm[] = []
 const CARD_SHADOW = { shadowColor: '#1d4ed8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }
 
-// Dr. Oliva's figures, as in About the app.
-const GLANCE: { value: string; label: string }[] = [
+// Dr. Oliva's figures, as in About the app. The volume count comes from the live list.
+const glance = (volumes: number): { value: string; label: string }[] => [
 	{ value: '3000+', label: 'anatomy terms' },
-	{ value: '13', label: 'volumes' },
+	{ value: String(volumes), label: 'volumes' },
 	{ value: '1400+', label: 'Greek & Latin roots' },
 ]
 
@@ -66,7 +66,7 @@ export default function Home() {
 	const { data: illustrations, refetch: refetchIllustrations } = useApiQuery(
 		(signal) => studyApi.getIllustrations(8, dayKey(), signal),
 		[userId],
-		{ enabled: !!userId, initialData: NO_ILLUSTRATIONS },
+		{ enabled: !!userId, initialData: NO_ILLUSTRATIONS, cacheKey: `illustrations.home.${userId}` },
 	)
 
 	// Bookmarks, reloaded when coming back after a bookmark changed elsewhere.
@@ -110,7 +110,7 @@ export default function Home() {
 						<S.Image source={RLogoWhiteIcon} className="w-[44px] h-[44px]" resizeMode="contain" />
 						<S.View className="flex-1 ml-3 mr-2" style={{ minWidth: 0 }}>
 							<S.Text className="text-white text-xl font-pbold" numberOfLines={1}>Roots & Morphology</S.Text>
-							<S.Text className="text-blue-100 text-xs font-pregular" numberOfLines={2}>Take a small step back, a giant leap forward to mastery of Anatomy & Physiology</S.Text>
+							<S.Text className="text-blue-100 text-xs font-pregular" numberOfLines={1}>Anatomy & Physiology</S.Text>
 						</S.View>
 						<S.TouchableOpacity
 							onPress={() => router.push('/?showOnboarding=true')}
@@ -123,6 +123,16 @@ export default function Home() {
 							<S.Text className="text-white text-xs font-psemibold ml-1">Author</S.Text>
 						</S.TouchableOpacity>
 					</S.View>
+					{/* Dr. Oliva's motto, as large as the header allows. */}
+					<S.Text
+						className="text-white font-pbold mt-4"
+						style={{ fontSize: 26, lineHeight: 33 }}
+						adjustsFontSizeToFit
+						numberOfLines={3}
+						accessibilityRole="header"
+					>
+						Take a small step back, a giant leap toward mastery...
+					</S.Text>
 				</S.LinearGradient>
 
 				<S.ScrollView
@@ -198,7 +208,7 @@ export default function Home() {
 							<SectionTitle title="At a glance" />
 							<FadeInItem index={2}>
 								<S.View className="flex-row" style={{ gap: 10 }}>
-									{GLANCE.map((g) => (
+									{glance(chapters.length || 14).map((g) => (
 										<S.View key={g.label} className="flex-1 items-center rounded-2xl py-3.5 px-1 bg-white dark:bg-slate-900 border border-blue-100 dark:border-slate-800" style={CARD_SHADOW}>
 											<S.Text className="text-2xl font-pbold text-blue-800 dark:text-blue-300">{g.value}</S.Text>
 											<S.Text className="text-[11px] font-pregular text-center text-slate-500 dark:text-slate-400">{g.label}</S.Text>

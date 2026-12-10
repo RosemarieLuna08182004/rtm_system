@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
-import { StyleSheet, RefreshControl, View } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
+import { LayoutAnimation, StyleSheet, RefreshControl, View } from 'react-native';
+import { FlashList, FlashListRef } from '@shopify/flash-list';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { BookmarkOutlineIcon } from '@/constants';
 import { AnimatedSearch } from '@/components/Filters/SearchFilter';
 import * as S from '@/styles';
 import { ActivityIndicator, FadeInItem, Header, StateView } from '@/components';
-import { RequireAuth, useBookmarkContext, useThemeColors } from '@/context';
+import { RequireAuth, useBookmarkContext, useStudy, useThemeColors } from '@/context';
 import { useAuth, useGetMyBookmarks } from '@/hooks';
 import { TermTable } from '@/types/tables';
 import { RoutesChannel } from '@/constants';
@@ -16,8 +16,8 @@ import { TermStatus } from '@/types/components/status';
 import { responsiveDimension } from '@/utils';
 
 // Memoized BookmarkTermButton to prevent unnecessary re-renders
-const MemoizedBookmarkTermButton = React.memo(({ Text, OnPress, Status, data, IsChapter, Disabled, OnUnbookmark }: any) => (
-  <BookmarkTermButton 
+const MemoizedBookmarkTermButton = React.memo(({ Text, OnPress, Status, data, IsChapter, Disabled, OnUnbookmark, OnRefresh }: any) => (
+  <BookmarkTermButton
     Text={Text}
     OnPress={OnPress}
     Status={Status}
@@ -25,6 +25,7 @@ const MemoizedBookmarkTermButton = React.memo(({ Text, OnPress, Status, data, Is
     IsChapter={IsChapter}
     Disabled={Disabled}
     OnUnbookmark={OnUnbookmark}
+    OnRefresh={OnRefresh}
   />
 ));
 
@@ -168,7 +169,8 @@ const ProfessorNote = () => (
         <S.Text className="font-pbold text-blue-800 dark:text-blue-300">BOOKMARK</S.Text>.
       </S.Text>
       <S.Text className="mt-1 text-sm font-pregular leading-5 text-slate-700 dark:text-slate-300">
-        Bookmarked terms are expandable for further notes.
+        Bookmarked terms are expandable for further notes: tap{' '}
+        <MaterialCommunityIcons name="notebook-plus-outline" size={15} color="#1d4ed8" /> next to a term, or open the term to see your notes.
       </S.Text>
     </S.View>
   </S.View>
@@ -184,6 +186,9 @@ export default function Bookmark() {
   const theme = useThemeColors();
   const [sections, setSections] = useState<ChapterSection[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  // Volume filter: 0 = all volumes.
+  const [volumeFilter, setVolumeFilter] = useState(0);
+  const { notes } = useStudy();
 
   // Server data -> list sections (already sorted by the server).
   useEffect(() => {
@@ -208,18 +213,26 @@ export default function Bookmark() {
     }, [bookmarkVersion, refetch])
   );
 
+  // If the chosen volume has no bookmarks left, go back to all volumes.
+  useEffect(() => {
+    if (volumeFilter && !sections.some((s) => s.chapterId === volumeFilter)) setVolumeFilter(0);
+  }, [sections, volumeFilter]);
+
+  // Filter by volume, then search the term name and the user's own notes.
   const filteredSections = useMemo(() => {
-    if (!searchQuery.trim()) return sections;
+    const inVolume = volumeFilter ? sections.filter((s) => s.chapterId === volumeFilter) : sections;
+    if (!searchQuery.trim()) return inVolume;
     const query = searchQuery.toLowerCase().trim();
-    return sections
+    return inVolume
       .map(section => ({
         ...section,
         data: section.data.filter(term =>
-          (term.Term ?? '').toLowerCase().includes(query)
+          (term.Term ?? '').toLowerCase().includes(query) ||
+          (notes[String(term.TermId)]?.text ?? '').toLowerCase().includes(query)
         )
       }))
       .filter(section => section.data.length > 0);
-  }, [sections, searchQuery]);
+  }, [sections, searchQuery, volumeFilter, notes]);
 
   const totalFilteredCount = useMemo(
     () => filteredSections.reduce((sum, s) => sum + s.data.length, 0),
@@ -243,7 +256,11 @@ export default function Bookmark() {
   }, [filteredSections]);
 
   // Unbookmarked on this screen: remove the row immediately.
+  // The removed row fades out and the rows below glide up (FlashList needs a heads-up first).
+  const listRef = useRef<FlashListRef<any>>(null);
   const handleRemoveBookmark = useCallback((termId: number, chapterId: number) => {
+    listRef.current?.prepareForLayoutAnimationRender();
+    LayoutAnimation.configureNext(LayoutAnimation.create(240, 'easeInEaseOut', 'opacity'));
     setSections(prevSections => prevSections
       .map(section => section.chapterId === chapterId
         ? { ...section, data: section.data.filter(term => term.TermId !== termId) }
@@ -283,10 +300,11 @@ export default function Bookmark() {
           IsChapter={false}
           Disabled={false}
           OnUnbookmark={() => handleRemoveBookmark(term.TermId, term.ChapterId)}
+          OnRefresh={() => refetch(true)}
         />
       </FadeInItem>
     );
-  }, [router, handleRemoveBookmark]);
+  }, [router, handleRemoveBookmark, refetch, theme.mutedText]);
 
   const keyExtractor = useCallback((item: ListItem) => item.id, []);
   const getItemType = useCallback((item: ListItem) => item.type, []);
@@ -326,11 +344,38 @@ export default function Bookmark() {
                   </S.Text>
                 </S.View>
                 <S.View className="w-full px-3">
-                  <AnimatedSearch 
-                    value={searchQuery} 
-                    onChangeText={setSearchQuery} 
+                  <AnimatedSearch
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
                   />
                 </S.View>
+                {sections.length > 1 && (
+                  <S.ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    className="mt-3"
+                    contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {[{ chapterId: 0, title: 'All volumes', count: sections.reduce((n, s) => n + s.data.length, 0) },
+                      ...sections.map((s) => ({ chapterId: s.chapterId, title: s.title, count: s.data.length }))].map((chip) => {
+                      const active = volumeFilter === chip.chapterId;
+                      return (
+                        <S.TouchableOpacity
+                          key={chip.chapterId}
+                          onPress={() => setVolumeFilter(chip.chapterId)}
+                          className={`flex-row items-center rounded-full px-4 py-2 border ${active ? 'bg-blue-700 border-blue-700' : 'bg-white dark:bg-slate-900 border-blue-100 dark:border-slate-700'}`}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                          accessibilityLabel={`${chip.title}, ${chip.count} bookmarks`}
+                        >
+                          <S.Text className={`text-sm font-psemibold ${active ? 'text-white' : 'text-blue-900 dark:text-slate-200'}`}>{chip.title}</S.Text>
+                          <S.Text className={`ml-1.5 text-xs font-pregular ${active ? 'text-blue-100' : 'text-slate-400'}`}>{chip.count}</S.Text>
+                        </S.TouchableOpacity>
+                      );
+                    })}
+                  </S.ScrollView>
+                )}
               </S.View>
             )}
             
@@ -412,6 +457,7 @@ export default function Bookmark() {
             ) : (
               <View style={{ flex: 1 }}>
                 <FlashList
+                  ref={listRef}
                   data={flatListData}
                   renderItem={renderItem}
                   keyExtractor={keyExtractor}

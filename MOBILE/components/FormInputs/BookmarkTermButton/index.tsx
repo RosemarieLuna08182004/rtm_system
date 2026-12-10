@@ -1,103 +1,106 @@
 import { SFC, TermButtonProps, TermStatus } from "@/types";
-import React, { useMemo, useCallback, useState, memo } from "react";
+import React, { useMemo, useCallback, useRef, useState, memo } from "react";
 import { renderStatus } from "@/utils";
 import * as S from '@/styles';
 import { BookmarkIcon } from '@/constants';
 import { useAuth } from "@/hooks";
-import { useAxiosPrivate } from "@/hooks/useAxiosPrivate";
-import { Alert, ActivityIndicator, GestureResponderEvent } from "react-native";
+import { Alert, GestureResponderEvent, Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ErrorTitle } from "@/shared";
-import { useBookmarkContext } from "@/context";
+import { useBookmarkContext, useStudy } from "@/context";
 import { bookmarkApi } from "@/services/api";
 import { errorMessageFrom } from "@/utils/errors";
+import { NoteSheet } from "../../Notes";
 
-const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({ 
-  ClassName, 
-  Text = 'NA', 
-  IsChapter = false, 
-  Status = TermStatus.lock, 
-  OnPress, 
-  Disabled = false, 
-  data, 
+// One bookmarked term on the Bookmarks screen: a slim row that opens the term. The round
+// note button is filled (with a dot) when the term has a note and opens the notes panel;
+// the full note is shown on the term's own page.
+const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
+  ClassName,
+  Text = 'NA',
+  IsChapter = false,
+  Status = TermStatus.lock,
+  OnPress,
+  Disabled = false,
+  data,
   OnRefresh,
   OnUnbookmark,
-  HighlightQuery = ''
 }) => {
   const status = renderStatus(Status, IsChapter);
-  const [isUnbookmarking, setIsUnbookmarking] = useState(false);
-  const axios = useAxiosPrivate();
   const { auth } = useAuth();
   const UserId = useMemo(() => auth?.user?.Id ?? 0, [auth]);
   const { updateBookmarkStatus, incrementBookmarkVersion } = useBookmarkContext();
-  
-  const displayText = useMemo(() => {
-    return String(Text ?? '').trim();
-  }, [Text]);
+  const { notes } = useStudy();
+  const TermId = data?.TermId ?? 0;
+  const hasNote = !!(notes[String(TermId)]?.text ?? '').trim();
 
+  const [open, setOpen] = useState(false);
+  const removingRef = useRef(false);
+  const displayText = useMemo(() => String(Text ?? '').trim(), [Text]);
+
+  // Removed from the list straight away; the server is updated in the background and the
+  // list is reloaded if that fails, so the bookmark comes back.
   const handleUnbookmark = useCallback(async (event: GestureResponderEvent) => {
     event.stopPropagation();
-    
-    if (isUnbookmarking || !OnUnbookmark) return;
-    
-    setIsUnbookmarking(true);
-    
+    if (removingRef.current || !OnUnbookmark || !data?.UserTermsId) return;
+    removingRef.current = true;
+    OnUnbookmark();
     try {
-      // Process API call first, then update UI on success
-      if (data?.UserTermsId && data.UserTermsId !== 0) {
-        await bookmarkApi.setStatus(data.UserTermsId, false);
-        
-        // Update global bookmark context to sync with other screens
-        if (data?.TermId && UserId) {
-          updateBookmarkStatus(data.TermId, UserId, false);
-          incrementBookmarkVersion('remove');
-        }
-        
-        // Only remove from UI after successful API call
-        OnUnbookmark();
+      await bookmarkApi.setStatus(data.UserTermsId, false);
+      if (TermId && UserId) {
+        updateBookmarkStatus(TermId, UserId, false);
+        incrementBookmarkVersion('remove');
       }
     } catch (error: any) {
-      const errorMessage = errorMessageFrom(error);
-      Alert.alert(ErrorTitle.m0001, errorMessage);
+      Alert.alert(ErrorTitle.m0001, errorMessageFrom(error));
+      OnRefresh?.();
     } finally {
-      setIsUnbookmarking(false);
+      removingRef.current = false;
     }
-  }, [isUnbookmarking, OnUnbookmark, data?.UserTermsId, data?.TermId, UserId, axios, updateBookmarkStatus, incrementBookmarkVersion]);
-  
+  }, [OnUnbookmark, OnRefresh, data?.UserTermsId, TermId, UserId, updateBookmarkStatus, incrementBookmarkVersion]);
+
   return (
-    <S.TouchableOpacity onPress={OnPress} disabled={Disabled || isUnbookmarking} activeOpacity={0.8} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-      <S.View className={`${ClassName} w-full rounded-xl mb-2 ${status.BgColor} overflow-hidden`}>
-        <S.View className="flex flex-row min-h-12 py-1 justify-start items-center">
-          <S.View className="flex-1 h-full flex items-start justify-center ml-5">
-            <S.Text className={`${status.TextColor} text-medium font-psemibold`} numberOfLines={1} style={{ fontFamily: 'Poppins_600SemiBold' }}>
-              {displayText}
-            </S.Text>
-          </S.View>
-          
-          {/* Custom bookmark button for bookmark screen */}
-          <S.TouchableOpacity
-            className="w-3/12 flex justify-center items-end h-12 pr-3"
+    <>
+      <S.TouchableOpacity onPress={OnPress} disabled={Disabled} activeOpacity={0.85}>
+        <S.View className={`${ClassName ?? ''} w-full rounded-xl mb-2 ${status.BgColor} flex-row items-center min-h-12 py-1`}>
+          <S.Text className={`flex-1 ml-5 mr-2 ${status.TextColor} text-medium font-psemibold`} numberOfLines={1} style={{ fontFamily: 'Poppins_600SemiBold' }}>
+            {displayText}
+          </S.Text>
+
+          <TouchableOpacity
+            onPress={(e) => { e.stopPropagation(); setOpen(true); }}
+            activeOpacity={0.7}
+            hitSlop={8}
+            style={[styles.noteBtn, hasNote ? styles.noteBtnOn : styles.noteBtnOff]}
+            accessibilityRole="button"
+            accessibilityLabel={`${hasNote ? 'Edit your note' : 'Add a note'} for ${displayText}`}
+          >
+            <MaterialCommunityIcons name={hasNote ? 'notebook-edit' : 'notebook-plus-outline'} size={19} color={hasNote ? '#1d4ed8' : '#ffffff'} />
+            {hasNote && <View style={styles.dot} />}
+          </TouchableOpacity>
+
+          <Pressable
             onPress={handleUnbookmark}
-            disabled={Disabled || isUnbookmarking}
+            disabled={Disabled}
+            hitSlop={8}
+            style={{ height: 44, paddingLeft: 8, paddingRight: 14, justifyContent: 'center' }}
             accessibilityRole="button"
             accessibilityLabel={`Remove bookmark: ${displayText}`}
-            accessibilityState={{ busy: isUnbookmarking }}
           >
-            <S.View className="flex flex-row justify-end items-center">
-              {isUnbookmarking ? (
-                <ActivityIndicator size="small" color={status.IconColor} />
-              ) : (
-                <S.Image 
-                  source={BookmarkIcon} 
-                  className="w-[25px] h-[25px]"
-                  style={{ tintColor: status.IconColor }}
-                />
-              )}
-            </S.View>
-          </S.TouchableOpacity>
+            <S.Image source={BookmarkIcon} className="w-[25px] h-[25px]" style={{ tintColor: status.IconColor }} />
+          </Pressable>
         </S.View>
-      </S.View>
-    </S.TouchableOpacity>
+      </S.TouchableOpacity>
+      <NoteSheet visible={open} termId={TermId} termName={displayText} onClose={() => setOpen(false)} />
+    </>
   );
 };
+
+const styles = StyleSheet.create({
+  noteBtn: { height: 36, width: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  noteBtnOff: { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
+  noteBtnOn: { backgroundColor: '#ffffff' },
+  dot: { position: 'absolute', top: 1, right: 1, height: 10, width: 10, borderRadius: 5, backgroundColor: '#22d3ee', borderWidth: 2, borderColor: '#ffffff' },
+});
 
 export const BookmarkTermButton = memo(BookmarkTermButtonComponent);

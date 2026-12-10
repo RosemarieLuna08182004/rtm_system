@@ -10,7 +10,7 @@ export const useGetMyBookmarks = (UserId: number) => {
     const { data, loading, refreshing, error, refetch } = useApiQuery(
         (signal) => bookmarkApi.getMine(signal),
         [UserId],
-        { enabled: !!UserId, initialData: EMPTY },
+        { enabled: !!UserId, initialData: EMPTY, cacheKey: `bookmarks.${UserId}` },
     );
     return { groups: data, loading, refreshing, error, refetch };
 };

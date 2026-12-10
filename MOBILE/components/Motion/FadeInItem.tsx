@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
+import React, { useRef } from 'react';
+import { StyleProp, View, ViewStyle } from 'react-native';
 import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 interface Props {
@@ -9,15 +9,30 @@ interface Props {
   children: React.ReactNode;
 }
 
+// Rows only animate as a screen opens. Rows that mount later (scrolling a long list, search
+// results, coming back to the top) show at once: animating those left blank gaps while
+// scrolling and made long lists stutter.
+const OPENING_WINDOW_MS = 1500;
+const MAX_ANIMATED_INDEX = 10;
+let screenOpenedAt = 0;
+
+// Called by the navigation layer whenever the visible screen changes.
+export const markScreenOpened = () => { screenOpenedAt = Date.now(); };
+
 // Slides content up into place while it fades in. Skipped when the phone asks for less motion.
-export const FadeInItem: React.FC<Props> = ({ index = 0, style, children }) => (
-  <Animated.View
-    entering={FadeInDown.duration(420).delay(Math.min(index, 8) * 55).reduceMotion(ReduceMotion.System)}
-    style={style}
-    // Fade as one layer: on Android, card shadows inside a fading view otherwise show as dark boxes.
-    renderToHardwareTextureAndroid
-    needsOffscreenAlphaCompositing
-  >
-    {children}
-  </Animated.View>
-);
+export const FadeInItem: React.FC<Props> = ({ index = 0, style, children }) => {
+  // Decided once, when the row first mounts, so a row never switches between the two.
+  const animate = useRef(index < MAX_ANIMATED_INDEX && Date.now() - screenOpenedAt < OPENING_WINDOW_MS).current;
+  if (!animate) return <View style={style}>{children}</View>;
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(380).delay(index * 45).reduceMotion(ReduceMotion.System)}
+      style={style}
+      // Fade as one layer: on Android, card shadows inside a fading view otherwise show as dark boxes.
+      renderToHardwareTextureAndroid
+      needsOffscreenAlphaCompositing
+    >
+      {children}
+    </Animated.View>
+  );
+};

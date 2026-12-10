@@ -12,6 +12,9 @@ import ImageZoomViewer from '@/components/ImageZoomViewer';
 import { usePreferences } from '@/context/PreferencesProvider';
 import { useStudy } from '@/context/StudyProvider';
 import { FadeInItem } from '@/components/Motion';
+import { useBookmarkContext } from '@/context/BookmarkContext';
+import { TermStatus } from '@/types';
+import { TermNotesCard } from '@/components/Notes';
 
 export interface TermLineListProps {
   Refetch : GenericFunction
@@ -23,6 +26,7 @@ type ListItem =
   | { type: 'focus'; focusWord: string; id: string }
   | { type: 'category'; category: string; id: string }
   | { type: 'subterm'; subterm: any; isLastOfCategory: boolean; id: string }
+  | { type: 'notes'; id: string }
   | { type: 'spacer'; id: string };
 
 const ILLUSTRATION_SHADOW = { shadowColor: '#1d4ed8', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 };
@@ -81,6 +85,11 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
   const illustration = useMemo(() => term?.Illustration??null, [term]);
   const termName = useMemo(() => String(term?.Term ?? '').trim(), [term]);
 
+  // Bookmarked now: the header button updates the shared bookmark state straight away.
+  const { getBookmarkStatus } = useBookmarkContext();
+  const liveStatus = getBookmarkStatus(Number(TermId), Number(UserId));
+  const isBookmarked = liveStatus ?? (term?.Status === TermStatus.bookmark);
+
   // Remember this term for "Continue where you left off".
   const { recordView } = useStudy();
   useEffect(() => {
@@ -106,9 +115,11 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
       result.push({ type: 'subterm', subterm, isLastOfCategory, id: `subterm-${subterm.Id}-${index}` });
     }
 
+    // Bookmarked terms get "My notes" after the term's details.
+    if (isBookmarked) result.push({ type: 'notes', id: 'notes' });
     result.push({ type: 'spacer', id: 'spacer' });
     return result;
-  }, [illustration, focusWord, subterms]);
+  }, [illustration, focusWord, subterms, isBookmarked]);
 
   const renderCard = useCallback((item: ListItem) => {
     switch (item.type) {
@@ -148,13 +159,16 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
           </S.View>
         );
 
+      case 'notes':
+        return <TermNotesCard termId={Number(TermId)} termName={termName} />;
+
       case 'spacer':
         return <S.View className="h-[100px] w-full" />;
 
       default:
         return null;
     }
-  }, [termName]);
+  }, [termName, TermId]);
 
   // Each block slides in a moment after the one above it.
   const renderItem: FlashListProps<ListItem>['renderItem'] = useCallback(({ item, index }) => (

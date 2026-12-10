@@ -8,7 +8,7 @@ export const useGetAllVolumes = (UserId: number) => {
     const { data, loading, error, refetch } = useApiQuery(
         (signal) => chapterApi.getAll(UserId, signal),
         [UserId],
-        { enabled: UserId !== 0, initialData: EMPTY },
+        { enabled: UserId !== 0, initialData: EMPTY, cacheKey: `volumes.${UserId}` },
     );
     return { records: data, loading, error, refetch };
 };

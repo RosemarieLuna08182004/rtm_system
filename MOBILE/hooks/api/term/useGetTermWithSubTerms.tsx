@@ -21,7 +21,7 @@ export const useGetTermWithSubTerms = (TermId: number, UserId: number) => {
       return { term: term ?? TermTableInitial, subterms: subterms ?? [] };
     },
     [TermId, UserId],
-    { enabled: TermId !== 0 && UserId !== 0, initialData: EMPTY },
+    { enabled: TermId !== 0 && UserId !== 0, initialData: EMPTY, cacheKey: `termfull.${UserId}.${TermId}` },
   );
 
   return {

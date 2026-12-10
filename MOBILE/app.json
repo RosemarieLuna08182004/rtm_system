@@ -8,7 +8,7 @@
     "newArchEnabled": true,
     "name": "Roots and Morphology",
     "slug": "roots-and-morphology",
-    "version": "10.1.0",
+    "version": "10.2.0",
     "orientation": "portrait",
     "icon": "./assets/icons/NewIcons/Roots_and_Morphology_Icon.png",
     "scheme": "roots-and-morphology",
@@ -56,6 +56,14 @@
             "compileSdkVersion": 36,
             "targetSdkVersion": 36
           }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Roots & Morphology uses your photos only when you choose a profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

@@ -63,6 +63,18 @@ export const authApi = {
 export const userApi = {
   update: async (Id: number, data: { Name?: string; Email?: string; Password?: string; CurrentPassword?: string; Country?: string }) =>
     (await axiosPrivate.patch<ApiResponse<boolean>>(`${API}/user/update/${Id}`, data)).data,
+  // Profile photo: a picture chosen from the phone. Returns the saved photo's address.
+  uploadPhoto: async (Id: number, file: { uri: string; name: string; type: string }): Promise<string> => {
+    const form = new FormData();
+    form.append("Photo", file as any);
+    const res = await axiosPrivate.post<ApiResponse<{ url: string }>>(`${API}/storage/user/${Id}/photo`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 60000,
+    });
+    return res.data.data.url;
+  },
+  removePhoto: async (Id: number) =>
+    (await axiosPrivate.delete<ApiResponse<null>>(`${API}/storage/user/${Id}/photo`)).data,
 };
 
 export const chapterApi = {

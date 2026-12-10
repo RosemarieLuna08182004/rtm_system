@@ -26,7 +26,7 @@ export default function IllustrationsScreen() {
 	const { data, loading, error, refetch } = useApiQuery(
 		(signal) => studyApi.getIllustrations(20, dayKey(), signal),
 		[],
-		{ enabled: true, initialData: NONE },
+		{ enabled: true, initialData: NONE, cacheKey: 'illustrations.all' },
 	)
 	const items = data.filter((i) => !broken.has(i.TermId))
 

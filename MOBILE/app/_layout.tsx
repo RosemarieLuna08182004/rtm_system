@@ -1,11 +1,12 @@
 import '../global.css';
 import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Stack, SplashScreen } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, BookmarkProvider, PreferencesProvider, StudyProvider } from '@/context';
 import { ToasterManager } from '@/shared';
-import { IsConnectedCard } from '@/components';
 import { useNetworkStatus } from '@/hooks';
 import { useAppFonts } from '@/hooks/useFonts';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -59,11 +60,18 @@ export default function RootLayout() {
           </StudyProvider>
         </AuthProvider>
       </PreferencesProvider>
-    {/* Offline: cover the app but keep it mounted, so sign-in state and the current
-        screen survive a dropped connection. */}
+    {/* Offline: the app keeps working with what was opened before (saved on the phone);
+        a small banner says so instead of covering the screen. */}
     {!isConnected && (
-      <View style={StyleSheet.absoluteFill}>
-        <IsConnectedCard />
+      <View
+        pointerEvents="none"
+        accessibilityLiveRegion="polite"
+        style={{ position: 'absolute', left: 0, right: 0, top: (initialWindowMetrics?.insets.top ?? 24) + 4, alignItems: 'center' }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#0f172a', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, opacity: 0.92 }}>
+          <MaterialCommunityIcons name="wifi-off" size={16} color="#ffffff" />
+          <Text style={{ color: '#ffffff', fontSize: 12, fontFamily: 'Poppins_500Medium', marginLeft: 6 }}>Offline: showing terms saved on this phone</Text>
+        </View>
       </View>
     )}
     <StatusBar style="light" />

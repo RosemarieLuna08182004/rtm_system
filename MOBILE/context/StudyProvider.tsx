@@ -3,7 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { getItem, setItem } from '@/utils/asyncStorage';
 
 // Per-account study data kept on this device: viewed terms (progress), recently viewed
-// terms ("Continue where you left off") and recent searches.
+// terms ("Continue where you left off"), recent searches and notes on bookmarked terms.
 
 export interface RecentTerm {
   TermId: number;
@@ -12,10 +12,16 @@ export interface RecentTerm {
   viewedAt: number;
 }
 
+export interface TermNote {
+  text: string;
+  updatedAt: number;
+}
+
 interface StudyData {
   viewed: number[];
   recent: RecentTerm[];
   searches: string[];
+  notes: Record<string, TermNote>;
 }
 
 interface StudyContextType extends StudyData {
@@ -24,9 +30,11 @@ interface StudyContextType extends StudyData {
   recordView: (term: Omit<RecentTerm, 'viewedAt'>) => void;
   addSearch: (query: string) => void;
   clearSearches: () => void;
+  saveNote: (TermId: number, text: string) => void;
 }
 
-const EMPTY: StudyData = { viewed: [], recent: [], searches: [] };
+const EMPTY: StudyData = { viewed: [], recent: [], searches: [], notes: {} };
+const MAX_NOTE = 2000;
 const MAX_RECENT = 10;
 const MAX_SEARCHES = 8;
 const StudyContext = createContext<StudyContextType | undefined>(undefined);
@@ -54,6 +62,8 @@ export const StudyProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             viewed: Array.isArray(parsed.viewed) ? parsed.viewed : [],
             recent: Array.isArray(parsed.recent) ? parsed.recent : [],
             searches: Array.isArray(parsed.searches) ? parsed.searches : [],
+            // Notes written in earlier versions stayed on the phone, so they come back here.
+            notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
           });
         }
       } catch {
@@ -97,6 +107,17 @@ export const StudyProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const clearSearches = useCallback(() => update((prev) => ({ ...prev, searches: [] })), [update]);
 
+  const saveNote = useCallback((TermId: number, text: string) => {
+    if (!TermId) return;
+    update((prev) => {
+      const notes = { ...prev.notes };
+      const clean = text.slice(0, MAX_NOTE);
+      if (clean.trim()) notes[String(TermId)] = { text: clean, updatedAt: Date.now() };
+      else delete notes[String(TermId)];
+      return { ...prev, notes };
+    });
+  }, [update]);
+
   const value = useMemo<StudyContextType>(() => ({
     ...data,
     loaded,
@@ -104,7 +125,8 @@ export const StudyProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     recordView,
     addSearch,
     clearSearches,
-  }), [data, loaded, recordView, addSearch, clearSearches]);
+    saveNote,
+  }), [data, loaded, recordView, addSearch, clearSearches, saveNote]);
 
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;
 };

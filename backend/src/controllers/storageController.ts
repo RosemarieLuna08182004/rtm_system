@@ -88,6 +88,67 @@ export class StorageController {
         }
     }
 
+    // Upload the signed-in user's own profile photo (from the mobile app).
+    @Route('post', '/user/:UserId/photo', TokenHandler.verifyToken, Authorize.requireSelf('UserId'))
+    public async uploadProfilePhoto(req: FileRequest, res: Response, next: NextFunction) {
+        try {
+            await new Promise<void>((resolve, reject) => {
+                upload.single('Photo')(req, res, (err) => (err ? reject(err) : resolve()));
+            });
+        } catch (error: any) {
+            return res.status(400).json({ data: null, message: error?.message || 'Upload failed' });
+        }
+        try {
+            if (!req.file) {
+                return res.status(400).json({ data: null, message: 'No photo uploaded. Use the field name \'Photo\'' });
+            }
+            if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(req.file.mimetype)) {
+                return res.status(400).json({ data: null, message: 'Please choose a JPG, PNG or WEBP picture' });
+            }
+            const userId = parseInt(req.params.UserId, 10);
+            const users = await GetService.byId(userId, DBTable.t007);
+            if (!users[0]) return res.status(404).json({ data: null, message: 'User not found' });
+            const previous: string | null = users[0].ProfilePhoto || null;
+
+            // Same order as term pictures: upload, save, then remove the old file.
+            const fileUrl = await storageService.uploadFile(req.file, 'profiles');
+            await UpdateService.record(userId, DBTable.t007, ['ProfilePhoto'], [String], [fileUrl]);
+            if (previous && previous !== fileUrl && storageService.isOwnFile(previous)) {
+                try {
+                    await storageService.deleteFile(previous);
+                } catch (error) {
+                    console.warn('Failed to delete old profile photo:', error);
+                }
+            }
+            return res.status(200).json({ data: { url: fileUrl }, message: Success.m001 });
+        } catch (error: any) {
+            console.error('Error uploading profile photo:', error);
+            return res.status(500).json({ data: null, message: Error.m001 });
+        }
+    }
+
+    // Remove the signed-in user's own profile photo.
+    @Route('delete', '/user/:UserId/photo', TokenHandler.verifyToken, Authorize.requireSelf('UserId'))
+    public async deleteProfilePhoto(req: Request, res: Response, next: NextFunction) {
+        try {
+            const userId = parseInt(req.params.UserId, 10);
+            const users = await GetService.byId(userId, DBTable.t007);
+            const previous: string | null = users[0]?.ProfilePhoto || null;
+            await UpdateService.record(userId, DBTable.t007, ['ProfilePhoto'], [String], [null]);
+            if (previous && storageService.isOwnFile(previous)) {
+                try {
+                    await storageService.deleteFile(previous);
+                } catch (error) {
+                    console.warn('Failed to delete profile photo:', error);
+                }
+            }
+            return res.status(200).json({ data: null, message: Success.m002 });
+        } catch (error) {
+            console.error('Error deleting profile photo:', error);
+            return res.status(500).json({ data: null, message: Error.m001 });
+        }
+    }
+
     // Delete illustration for terms
     @Route('delete', '/term/:termId/illustration', TokenHandler.verifyToken, Authorize.requireRoles(...Authorize.STAFF_ROLES))
     public async deleteTermIllustration(req: Request, res: Response, next: NextFunction) {

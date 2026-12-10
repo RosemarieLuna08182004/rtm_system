@@ -1,10 +1,10 @@
-import React, { useCallback, useMemo, useState } from "react"
-import { Alert, Keyboard, RefreshControl } from "react-native"
+import React, { useCallback, useMemo, useRef, useState } from "react"
+import { Alert, FlatList, Keyboard, TouchableOpacity, View, NativeScrollEvent, NativeSyntheticEvent, RefreshControl, TextInput } from "react-native"
 import { useRouter } from "expo-router"
 import { useRoute, useFocusEffect } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { FlashList } from "@shopify/flash-list"
 import { MaterialCommunityIcons } from "@expo/vector-icons"
+import Animated, { ReduceMotion, ZoomIn, ZoomOut } from "react-native-reanimated"
 import * as S from '@/styles'
 import { FadeInItem, StateView } from "@/components"
 import { BookmarkButton } from "@/components/FormInputs"
@@ -15,12 +15,64 @@ import { TermStatus } from "@/types"
 import { searchItems } from "@/utils/fuzzySearch"
 import { subjectStyle } from "@/utils/subjectStyle"
 
+const HEADER_BTN = { height: 44, width: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' } as const
+
 interface TermRow {
 	TermId: number
 	Term: string
 	Status: string
 	UserTermsId: number
 }
+
+// One term row. Memoised: rows only re-render when their own term, highlight or viewed state
+// changes, so long volumes scroll and update smoothly.
+const TermRowItem = React.memo(function TermRowItem({ item, index, highlighted, viewed, onOpen }: { item: TermRow; index: number; highlighted: boolean; viewed: boolean; onOpen: (t: TermRow) => void }) {
+	const locked = item.Status === TermStatus.lock
+	return (
+			<FadeInItem index={index}>
+			<S.TouchableOpacity
+				onPress={() => onOpen(item)}
+				activeOpacity={0.9}
+				className="mb-3"
+				accessibilityRole="button"
+				accessibilityLabel={`${item.Term}${highlighted ? ', last viewed' : ''}${viewed ? ', viewed' : ''}${locked ? ', locked' : ''}`}
+			>
+				<S.LinearGradient
+					colors={highlighted ? ['#1e3a8a', '#1d4ed8'] : ['#3b82f6', '#60a5fa']}
+					start={{ x: 0, y: 0 }}
+					end={{ x: 1, y: 0 }}
+					style={{
+						borderRadius: 18,
+						paddingVertical: 10,
+						paddingRight: 12,
+						paddingLeft: highlighted ? 8 : 12,
+						flexDirection: 'row',
+						alignItems: 'center',
+						borderLeftWidth: highlighted ? 5 : 0,
+						borderLeftColor: '#22d3ee',
+						shadowColor: '#1d4ed8',
+						shadowOpacity: 0.18,
+						shadowRadius: 8,
+						shadowOffset: { width: 0, height: 3 },
+						elevation: 3,
+					}}
+				>
+					<S.Text className="flex-1 ml-2 py-3 text-white text-base font-psemibold" numberOfLines={2}>
+						{item.Term}
+					</S.Text>
+					<MaterialCommunityIcons name={locked ? 'lock-outline' : 'chevron-right'} size={24} color="#ffffff" style={{ marginRight: 8 }} />
+					<BookmarkButton
+						Variant="tile"
+						Status={item.Status}
+						TermId={item.TermId}
+						UserTermsId={item.UserTermsId}
+						NoLoading
+					/>
+				</S.LinearGradient>
+			</S.TouchableOpacity>
+		</FadeInItem>
+	)
+})
 
 // Terms of one volume (every volume uses this screen).
 export default function TermScreen() {
@@ -37,6 +89,26 @@ export default function TermScreen() {
 	const [query, setQuery] = useState('')
 	const [descending, setDescending] = useState(false)
 	const debounced = useDebounce(query, 150)
+
+	// Long volumes: once scrolled down, show floating "Top" and "Search" buttons.
+	const listRef = useRef<FlatList<TermRow>>(null)
+	const searchRef = useRef<TextInput>(null)
+	const [scrolledDown, setScrolledDown] = useState(false)
+	const lastY = useRef(0)
+	const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+		lastY.current = e.nativeEvent.contentOffset.y
+		const down = e.nativeEvent.contentOffset.y > 250
+		setScrolledDown((prev) => (prev === down ? prev : down))
+	}, [])
+	// Smooth scroll back to the top of the list.
+	const scrollToTop = useCallback(() => {
+		listRef.current?.scrollToOffset({ offset: 0, animated: true })
+	}, [])
+	// Back to the search box at the top, with the keyboard open once the scroll has finished.
+	const jumpToSearch = useCallback(() => {
+		listRef.current?.scrollToOffset({ offset: 0, animated: true })
+		setTimeout(() => searchRef.current?.focus(), 380)
+	}, [])
 
 	const title = String(volume?.Title ?? '').trim()
 	const style = subjectStyle(title)
@@ -67,13 +139,18 @@ export default function TermScreen() {
 	// The term you last opened in this volume is highlighted.
 	const lastViewedId = useMemo(() => recent.find((r) => r.ChapterId === ChapterId)?.TermId, [recent, ChapterId])
 
-	const openTerm = (term: TermRow) => {
+	const titleRef = useRef('')
+	titleRef.current = title
+	const openTerm = useCallback((term: TermRow) => {
 		if (term.Status === TermStatus.lock) {
 			Alert.alert('Locked', `“${term.Term}” isn’t unlocked yet.`)
 			return
 		}
-		router.push({ pathname: RoutesChannel.TERM_LINE, params: { ChapterId, TermId: term.TermId, Term: term.Term, Volume: title } })
-	}
+		router.push({ pathname: RoutesChannel.TERM_LINE, params: { ChapterId, TermId: term.TermId, Term: term.Term, Volume: titleRef.current } })
+	}, [router, ChapterId])
+	const renderRow = useCallback(({ item, index }: { item: TermRow; index: number }) => (
+		<TermRowItem item={item} index={index} highlighted={item.TermId === lastViewedId} viewed={viewedSet.has(item.TermId)} onOpen={openTerm} />
+	), [lastViewedId, viewedSet, openTerm])
 
 	const muted = isDark ? '#64748b' : '#94a3b8'
 	const accent = isDark ? '#93c5fd' : '#2563eb'
@@ -93,6 +170,7 @@ export default function TermScreen() {
 				>
 					<MaterialCommunityIcons name="magnify" size={22} color={accent} />
 					<S.TextInput
+						ref={searchRef}
 						value={query}
 						onChangeText={setQuery}
 						placeholder="Search..."
@@ -143,10 +221,23 @@ export default function TermScreen() {
 						>
 							<MaterialCommunityIcons name="arrow-left" size={24} color="#ffffff" />
 						</S.TouchableOpacity>
-						<S.View className="flex-1 ml-4 pr-16">
+						<S.View className="flex-1 ml-4 mr-2">
 							<S.Text className="text-white text-2xl font-pbold" numberOfLines={2} accessibilityRole="header">{title || 'Terms'}</S.Text>
 							<S.Text className="text-blue-100 text-sm font-pregular mt-0.5">Learn  •  Explore  •  Master</S.Text>
 						</S.View>
+						{/* Always-visible Search and Top buttons in the header's top-right corner. */}
+						<View style={{ flexDirection: 'row', gap: 8 }}>
+							<TouchableOpacity onPress={jumpToSearch} activeOpacity={0.75} hitSlop={6} style={HEADER_BTN} accessibilityRole="button" accessibilityLabel="Search terms">
+								<MaterialCommunityIcons name="magnify" size={22} color="#ffffff" />
+							</TouchableOpacity>
+							{scrolledDown && (
+								<Animated.View entering={ZoomIn.duration(180).reduceMotion(ReduceMotion.System)} exiting={ZoomOut.duration(150).reduceMotion(ReduceMotion.System)}>
+									<TouchableOpacity onPress={() => scrollToTop()} activeOpacity={0.75} hitSlop={6} style={[HEADER_BTN, { backgroundColor: '#ffffff' }]} accessibilityRole="button" accessibilityLabel="Back to top">
+										<MaterialCommunityIcons name="arrow-collapse-up" size={20} color="#1d4ed8" />
+									</TouchableOpacity>
+								</Animated.View>
+							)}
+						</View>
 					</S.View>
 				</S.LinearGradient>
 
@@ -155,7 +246,12 @@ export default function TermScreen() {
 				) : loadError && terms.length === 0 ? (
 					<StateView Kind="error" Title="Could not load terms" Message={loadError} OnRetry={refetch} />
 				) : (
-					<FlashList
+					<FlatList
+						initialNumToRender={20}
+						windowSize={11}
+						ref={listRef}
+						onScroll={onScroll}
+						scrollEventThrottle={32}
 						data={visible}
 						keyExtractor={(t) => String(t.TermId)}
 						ListHeaderComponent={listHeader}
@@ -169,54 +265,7 @@ export default function TermScreen() {
 								: <StateView ClassName="py-12" Kind="empty" Icon="book-open-blank-variant" Title="No terms here yet" Message="Terms added to this volume will show up here." />
 						}
 						extraData={lastViewedId}
-						renderItem={({ item, index }) => {
-							const highlighted = item.TermId === lastViewedId
-							const locked = item.Status === TermStatus.lock
-							return (
-								<FadeInItem index={index}>
-								<S.TouchableOpacity
-									onPress={() => openTerm(item)}
-									activeOpacity={0.9}
-									className="mb-3"
-									accessibilityRole="button"
-									accessibilityLabel={`${item.Term}${highlighted ? ', last viewed' : ''}${viewedSet.has(item.TermId) ? ', viewed' : ''}${locked ? ', locked' : ''}`}
-								>
-									<S.LinearGradient
-										colors={highlighted ? ['#1e3a8a', '#1d4ed8'] : ['#3b82f6', '#60a5fa']}
-										start={{ x: 0, y: 0 }}
-										end={{ x: 1, y: 0 }}
-										style={{
-											borderRadius: 18,
-											paddingVertical: 10,
-											paddingRight: 12,
-											paddingLeft: highlighted ? 8 : 12,
-											flexDirection: 'row',
-											alignItems: 'center',
-											borderLeftWidth: highlighted ? 5 : 0,
-											borderLeftColor: '#22d3ee',
-											shadowColor: '#1d4ed8',
-											shadowOpacity: 0.18,
-											shadowRadius: 8,
-											shadowOffset: { width: 0, height: 3 },
-											elevation: 3,
-										}}
-									>
-										<S.Text className="flex-1 ml-2 py-3 text-white text-base font-psemibold" numberOfLines={2}>
-											{item.Term}
-										</S.Text>
-										<MaterialCommunityIcons name={locked ? 'lock-outline' : 'chevron-right'} size={24} color="#ffffff" style={{ marginRight: 8 }} />
-										<BookmarkButton
-											Variant="tile"
-											Status={item.Status}
-											TermId={item.TermId}
-											UserTermsId={item.UserTermsId}
-											NoLoading
-										/>
-									</S.LinearGradient>
-								</S.TouchableOpacity>
-								</FadeInItem>
-							)
-						}}
+						renderItem={renderRow}
 					/>
 				)}
 			</S.View>

@@ -66,6 +66,11 @@ class StorageService {
         }
     }
 
+    // True for files stored in our bucket (not, for example, a Google account picture).
+    isOwnFile(fileUrl: string): boolean {
+        return fileUrl.startsWith(`https://storage.googleapis.com/${this.bucketName}/`);
+    }
+
     async deleteFile(fileUrl: string): Promise<void> {
         try {
             // Derive the object path relative to the bucket, decoding any encoded slashes
