@@ -11,6 +11,7 @@ import { useNetworkStatus } from '@/hooks';
 import { useAppFonts } from '@/hooks/useFonts';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ScreenZoom } from '@/components/Motion/ScreenZoom';
+import { DialogHost } from '@/components/Dialog';
 import { AppErrorBoundary } from '@/components/States/AppErrorBoundary';
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { usePreferences } from '@/context';
@@ -44,6 +45,7 @@ export default function RootLayout() {
           <StudyProvider>
           <BookmarkProvider>
             <ToasterManager />
+            <DialogHost />
               {/* Pinch with two fingers to magnify any screen. */}
               <ThemedNavigation>
               <ScreenZoom>

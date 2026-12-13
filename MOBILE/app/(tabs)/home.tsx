@@ -14,6 +14,7 @@ import { useAuth, useGetMyBookmarks, useTermIndex } from "@/hooks"
 import { useApiQuery } from "@/hooks/api/useApiQuery"
 import { RLogoWhiteIcon, RoutesChannel } from "@/constants"
 import { IllustratedTerm, IndexTerm, studyApi } from "@/services/api"
+import { useTabBarSpace } from '@/components/Navigation/FloatingTabBar';
 
 const NO_ILLUSTRATIONS: IllustratedTerm[] = []
 const CARD_SHADOW = { shadowColor: '#1d4ed8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }
@@ -55,6 +56,7 @@ const SectionTitle: React.FC<{ title: string; action?: string; onAction?: () => 
 }
 
 export default function Home() {
+	const tabBarSpace = useTabBarSpace()
 	const router = useRouter()
 	const insets = useSafeAreaInsets()
 	const { auth } = useAuth()
@@ -99,12 +101,13 @@ export default function Home() {
 	return (
 		<RequireAuth>
 			<S.View className="flex-1 bg-slate-50 dark:bg-slate-950">
-				{/* Gradient header */}
+				{/* Logo bar stays fixed at the top; only the motto below scrolls away with the page. */}
+				{/* Both use the same left-to-right gradient so they join seamlessly. */}
 				<S.LinearGradient
 					colors={['#1e3a8a', '#1d4ed8', '#3b82f6']}
 					start={{ x: 0, y: 0 }}
-					end={{ x: 1, y: 1 }}
-					style={{ paddingTop: insets.top + 12, paddingBottom: 20, paddingHorizontal: 20, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }}
+					end={{ x: 1, y: 0 }}
+					style={{ paddingTop: insets.top + 12, paddingBottom: 12, paddingHorizontal: 20, zIndex: 2 }}
 				>
 					<S.View className="flex-row items-center">
 						<S.Image source={RLogoWhiteIcon} className="w-[44px] h-[44px]" resizeMode="contain" />
@@ -123,29 +126,38 @@ export default function Home() {
 							<S.Text className="text-white text-xs font-psemibold ml-1">Author</S.Text>
 						</S.TouchableOpacity>
 					</S.View>
-					{/* Dr. Oliva's motto, as large as the header allows. */}
-					<S.Text
-						className="text-white font-pbold mt-4"
-						style={{ fontSize: 26, lineHeight: 33 }}
-						adjustsFontSizeToFit
-						numberOfLines={3}
-						accessibilityRole="header"
-					>
-						Take a small step back, a giant leap toward mastery...
-					</S.Text>
 				</S.LinearGradient>
-
 				<S.ScrollView
 					className="flex-1"
-					contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 40 }}
+					contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: tabBarSpace + 16 }}
 					refreshControl={<RefreshControl refreshing={loading && terms.length > 0} onRefresh={() => { refetch(); refetchIllustrations(true); refetchBookmarks(true) }} />}
 				>
+					{/* Motto: scrolls away with the page (Dr. Lee's request). */}
+					<S.LinearGradient
+						colors={['#1e3a8a', '#1d4ed8', '#3b82f6']}
+						start={{ x: 0, y: 0 }}
+						end={{ x: 1, y: 0 }}
+						style={{ paddingTop: 0, paddingBottom: 20, paddingHorizontal: 20, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, marginHorizontal: -18 }}
+					>
+						{/* Dr. Oliva's motto: exactly two lines, as he wrote it (shrinks on small screens rather than wrapping). */}
+						<S.Text
+							className="text-white font-pbold mt-1"
+							style={{ fontSize: 20, lineHeight: 27 }}
+							adjustsFontSizeToFit
+							minimumFontScale={0.7}
+							numberOfLines={2}
+							accessibilityRole="header"
+						>
+							{'Take a small step back,\na giant leap towards mastery.'}
+						</S.Text>
+					</S.LinearGradient>
 					{/* Greeting */}
 					<S.Text className="mt-6 text-2xl font-pbold text-slate-900 dark:text-slate-100">
 						{firstName ? `Hi, ${firstName}! 👋` : 'Welcome! 👋'}
 					</S.Text>
-					<S.Text className="text-sm font-pregular text-slate-500 dark:text-slate-400">
-						Every term starts with its illustration.
+					{/* Dr. Oliva's line under the greeting: one line, shrinking to fit on small screens. */}
+					<S.Text className="font-pregular text-slate-500 dark:text-slate-400" style={{ fontSize: 14 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+						Caution: Offbeat Humor Illustrating linguistics 🤓
 					</S.Text>
 
 					{error && terms.length === 0 ? (

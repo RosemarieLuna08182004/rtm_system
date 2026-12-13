@@ -133,13 +133,13 @@ export const ListsContainer: SFC<ListsContainerProps> = memo(({
           onClose={() => toggleModal(null)}
           title={displayText}
           content="This content is now available for free."
-          leftButtonLabel="View Content"
-          rightButtonLabel="Close"
-          onLeftButtonPress={() => {
+          leftButtonLabel="Close"
+          rightButtonLabel="View Content"
+          onLeftButtonPress={() => toggleModal(null)}
+          onRightButtonPress={() => {
             toggleModal(null);
             handlePress(chapterId || 0, termId || 0);
           }}
-          onRightButtonPress={() => toggleModal(null)}
         />
       </S.View>
     );

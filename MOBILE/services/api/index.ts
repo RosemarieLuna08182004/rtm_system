@@ -144,3 +144,23 @@ export const bookmarkApi = {
   setStatus: async (UserTermsId: number, bookmarked: boolean) =>
     (await axiosPrivate.patch<ApiResponse<boolean>>(`${API}/user/term/unbookmark/${UserTermsId}`, { Status: bookmarked ? 1 : 0 })).data,
 };
+
+// The signed-in user's own notes on terms ("My notes"), saved online.
+export interface ServerNote {
+  TermId: number;
+  Note: string;
+  DateUpdated: string;
+  Term?: string;
+  ChapterId?: number;
+  Volume?: string | null;
+}
+
+export const notesApi = {
+  getMine: (signal?: Signal) => get<ServerNote[]>(`${API}/user/notes/me`, signal),
+  // Empty text deletes the note.
+  save: async (TermId: number, Note: string) =>
+    (await axiosPrivate.put<ApiResponse<boolean>>(`${API}/user/notes/me/${TermId}`, { Note })).data,
+  // One-time upload of notes that older app versions kept only on the phone.
+  importMine: async (Notes: { TermId: number; Note: string; UpdatedAt: string }[]) =>
+    (await axiosPrivate.post<ApiResponse<{ saved: number }>>(`${API}/user/notes/me/import`, { Notes })).data,
+};

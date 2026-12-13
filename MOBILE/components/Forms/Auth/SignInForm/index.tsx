@@ -1,21 +1,22 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { signInValidator } from '@/validators';
 import { SFC } from '@/types';
-import { CustomInput, PasswordInput, TouchableButton } from '@/components/FormInputs';
-import * as S from '@/styles';
 import { useRouter } from "expo-router";
 import { RoutesChannel } from '@/constants';
 import { useAuth } from '@/hooks';
 import { authApi } from "@/services/api";
 import { errorMessageFrom } from "@/utils/errors";
+import { AUTH, AuthButton, AuthCheckbox, AuthError, AuthField } from '@/components/Auth/AuthKit';
 
 export const SingInForm: SFC = ({ClassName}) => {
   const router = useRouter()
-  const { setAuth } = useAuth()
+  const { setAuth, persist, setPersist } = useAuth()
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [isLoading, setIsLoading] = useState<boolean>(false)
+  const passwordRef = useRef<TextInput>(null)
   const { control, handleSubmit, formState: { errors } } = useForm({resolver: yupResolver(signInValidator)});
   const onSubmit = async (data: any) => {
     try {
@@ -35,31 +36,28 @@ export const SingInForm: SFC = ({ClassName}) => {
   };
 
   return (
-    <S.View className={ClassName}>
-      { errorMessage && (
-        <S.View className='w-full mb-4 p-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg'>
-          <S.View className='flex-row items-center'>
-            <S.Text className='text-red-600 font-pregular mr-2'>⚠️</S.Text>
-            <S.Text className='text-sm text-red-700 dark:text-red-300 font-pregular flex-1'>{errorMessage}</S.Text>
-          </S.View>
-        </S.View>
-      )}
+    <View className={ClassName}>
+      <AuthError message={errorMessage} />
       <Controller
         name="Email"
         control={control}
         render={({ field: { onChange, onBlur, value } }) => (
-          <CustomInput 
-            ClassName="mb-3"
-            Text={'Email'} 
-            Placeholder='(e.g. juan.delacruz@gmail.com)' 
-            Value={value} OnChange={onChange} 
-            OnBlur={onBlur} 
-            Errors={errors.Email?.message}
-            KeyboardType="email-address"
-            AutoCapitalize="none"
-            AutoCorrect={false}
-            AutoComplete="email"
-            TextContentType="emailAddress"
+          <AuthField
+            icon="email-outline"
+            label="Email"
+            placeholder="e.g. juan.delacruz@gmail.com"
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.Email?.message}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
           />
         )}
       />
@@ -67,27 +65,37 @@ export const SingInForm: SFC = ({ClassName}) => {
         name="Password"
         control={control}
         render={({ field: { onChange, onBlur, value } }) => (
-          <PasswordInput 
-            ClassName="mb-3 border"
-            Text={'Password'} 
-            Value={value} 
-            OnChange={onChange} 
-            OnBlur={onBlur} 
-            Errors={errors.Password?.message}
+          <AuthField
+            ref={passwordRef}
+            icon="lock-outline"
+            label="Password"
+            placeholder="Enter your password"
+            secure
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.Password?.message}
+            autoCapitalize="none"
+            autoComplete="password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={handleSubmit(onSubmit)}
           />
         )}
       />
-      <S.View>
-        <S.Text className='text-sm font-pregular text-slate-500 dark:text-slate-400' onPress={()=>router.push(RoutesChannel.FORGOT_PASSWORD)}>Forgot password?</S.Text>
-      </S.View>
-      <TouchableButton 
-        ClassName="mt-3 mb-2" 
-        OnPress={handleSubmit(onSubmit)} 
-        Text={isLoading ? 'Signing in...' : 'Sign In'} 
-        BgStyle={isLoading ? 'bg-blue-400 mt-5' : 'bg-blue-700 mt-5'} 
-        TextStyle='text-white font-pbold' 
-        Disabled={isLoading}
-      />
-    </S.View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2, marginBottom: 22 }}>
+        {/* Off: this sign-in is not saved on the phone, so the app asks again next time it opens. */}
+        <AuthCheckbox checked={persist} onChange={setPersist} label="Remember me" />
+        <Text
+          onPress={() => router.push(RoutesChannel.FORGOT_PASSWORD)}
+          accessibilityRole="link"
+          style={{ color: AUTH.blue, fontSize: 14, fontFamily: 'Poppins_500Medium' }}
+          suppressHighlighting
+        >
+          Forgot password?
+        </Text>
+      </View>
+      <AuthButton label="Sign In" loading={isLoading} loadingLabel="Signing in..." onPress={handleSubmit(onSubmit)} />
+    </View>
   );
 }

@@ -1,3 +1,4 @@
+import { showDialog } from '@/components/Dialog';
 import React, { useState } from 'react'
 import { useAuth } from "@/hooks"
 import * as S from '@/styles'
@@ -11,7 +12,7 @@ import { useRouter } from "expo-router"
 import { CustomInput } from '../../FormInputs/CustomInput'
 import { TouchableButton } from '../../FormInputs/TouchableButton'
 import { CountryPicker } from '../../FormInputs/CountryPicker'
-import { ActivityIndicator, Alert } from 'react-native'
+import { ActivityIndicator } from 'react-native'
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { userApi } from "@/services/api"
 import { errorMessageFrom } from '@/utils/errors'
@@ -44,7 +45,7 @@ export const EditProfileForm = ({ClassName}) => {
 		try {
 			ImagePicker = require('expo-image-picker')
 		} catch {
-			Alert.alert('Not available yet', 'Please update the app to choose a profile photo.')
+			showDialog({ title: 'Not available yet', message: 'Please update the app to choose a profile photo.', tone: 'warning', icon: 'cellphone-arrow-down', confirmText: 'OK' })
 			return
 		}
 		const result = await ImagePicker.launchImageLibraryAsync({
@@ -62,7 +63,7 @@ export const EditProfileForm = ({ClassName}) => {
 			const url = await userApi.uploadPhoto(auth.user.Id, { uri: asset.uri, name: asset.fileName || `profile.${ext}`, type })
 			setPhoto(url)
 		} catch (error) {
-			Alert.alert('Photo not saved', errorMessageFrom(error))
+			showDialog({ title: 'Photo not saved', message: errorMessageFrom(error), tone: 'danger', confirmText: 'OK' })
 		} finally {
 			setPhotoBusy(false)
 		}
@@ -70,20 +71,25 @@ export const EditProfileForm = ({ClassName}) => {
 
 	const removePhoto = () => {
 		if (photoBusy || !auth?.user?.Id) return
-		Alert.alert('Remove photo?', 'Your profile will show the default picture.', [
-			{ text: 'Cancel', style: 'cancel' },
-			{ text: 'Remove', style: 'destructive', onPress: async () => {
+		showDialog({
+			title: 'Remove photo?',
+			message: 'Your profile will show the default picture.',
+			tone: 'danger',
+			icon: 'image-remove',
+			cancelText: 'Cancel',
+			confirmText: 'Remove',
+			onConfirm: async () => {
 				setPhotoBusy(true)
 				try {
 					await userApi.removePhoto(auth.user.Id)
 					setPhoto(null)
 				} catch (error) {
-					Alert.alert('Photo not removed', errorMessageFrom(error))
+					showDialog({ title: 'Photo not removed', message: errorMessageFrom(error), tone: 'danger', confirmText: 'OK' })
 				} finally {
 					setPhotoBusy(false)
 				}
-			} },
-		])
+			},
+		})
 	}
 
 	const onSubmit = async (data:any) => {
@@ -102,7 +108,7 @@ export const EditProfileForm = ({ClassName}) => {
 			}
 			router.push(RoutesChannel.PROFILE)
 		} catch(error){
-			Alert.alert(ErrorTitle.m0002, Error.m0001)
+			showDialog({ title: ErrorTitle.m0002, message: Error.m0001, tone: 'danger', confirmText: 'OK' })
 		} finally {
 			setIsSubmitting(false);
 		}

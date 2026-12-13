@@ -91,7 +91,9 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
   const isBookmarked = liveStatus ?? (term?.Status === TermStatus.bookmark);
 
   // Remember this term for "Continue where you left off".
-  const { recordView } = useStudy();
+  const { recordView, notes } = useStudy();
+  // A note stays visible after unbookmarking: it is the student's own, and never deleted with the bookmark.
+  const hasNote = !!(notes[String(TermId)]?.text ?? '').trim();
   useEffect(() => {
     if (termName) recordView({ TermId: Number(TermId), ChapterId: Number(ChapterId ?? term?.ChapterId ?? 0), Term: termName });
   }, [termName, TermId, ChapterId, recordView]);
@@ -115,11 +117,11 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
       result.push({ type: 'subterm', subterm, isLastOfCategory, id: `subterm-${subterm.Id}-${index}` });
     }
 
-    // Bookmarked terms get "My notes" after the term's details.
-    if (isBookmarked) result.push({ type: 'notes', id: 'notes' });
+    // "My notes" after the term's details: on bookmarked terms, and on any term with a note.
+    if (isBookmarked || hasNote) result.push({ type: 'notes', id: 'notes' });
     result.push({ type: 'spacer', id: 'spacer' });
     return result;
-  }, [illustration, focusWord, subterms, isBookmarked]);
+  }, [illustration, focusWord, subterms, isBookmarked, hasNote]);
 
   const renderCard = useCallback((item: ListItem) => {
     switch (item.type) {
@@ -160,7 +162,7 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
         );
 
       case 'notes':
-        return <TermNotesCard termId={Number(TermId)} termName={termName} />;
+        return <TermNotesCard termId={Number(TermId)} termName={termName} chapterId={Number(ChapterId ?? term?.ChapterId) || undefined} volume={route.params?.Volume || undefined} />;
 
       case 'spacer':
         return <S.View className="h-[100px] w-full" />;

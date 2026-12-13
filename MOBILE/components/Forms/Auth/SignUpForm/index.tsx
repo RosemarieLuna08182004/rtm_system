@@ -1,26 +1,38 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { TextInput, View } from 'react-native';
 import { useForm, Controller } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
+import * as yup from 'yup';
 import { useRouter } from 'expo-router';
 
 import { singUpValidator } from '@/validators';
 import { SFC, ToastType } from '@/types';
-import { CountryPicker, CustomInput, PasswordInput, TouchableButton } from '@/components/FormInputs';
-import { deviceCountry } from '@/shared/data/countries';
-import * as S from '@/styles';
+import { CountryPicker } from '@/components/FormInputs';
+import { countryFlag, deviceCountry } from '@/shared/data/countries';
 import { RoutesChannel } from '@/constants';
 import { showMessage } from '@/shared';
 import { useAuth } from '@/hooks';
 import { authApi } from "@/services/api";
 import { errorMessageFrom } from "@/utils/errors";
+import { AuthButton, AuthError, AuthField, AuthSelectField } from '@/components/Auth/AuthKit';
+
+// The sign-up rules plus "type your password again" (checked on the phone only).
+const signUpWithConfirm = singUpValidator.shape({
+  ConfirmPassword: yup.string()
+    .required('Please type your password again')
+    .oneOf([yup.ref('Password')], 'Passwords do not match'),
+});
 
 export const SignUpForm: SFC = ({ClassName}) => {
   const router = useRouter();
   const { setAuth } = useAuth();
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInput>(null);
   const { control, handleSubmit, formState: { errors } } = useForm({
-    resolver: yupResolver(singUpValidator),
+    resolver: yupResolver(signUpWithConfirm),
     // Pre-filled from the phone's region; the user can change it
     defaultValues: { Country: deviceCountry() ?? undefined },
   });
@@ -69,24 +81,25 @@ export const SignUpForm: SFC = ({ClassName}) => {
   };
 
   return (
-    <S.View className={ClassName}>
+    <View className={ClassName}>
       <Controller
         name="Name"
         control={control}
         render={({ field: { onChange, onBlur, value } }) => (
-          <CustomInput 
-            ClassName="mb-3"
-            Text={'Name'} 
-            Placeholder='(e.g. Juan dela Cruz)' 
-            Value={value} OnChange={onChange} 
-            OnBlur={onBlur} 
-            Errors={errors.Name?.message}
-            KeyboardType="default"
-            AutoCapitalize="words"
-            AutoCorrect={true}
-            AutoComplete="name"
-            TextContentType="name"
-            ReturnKeyType="next"
+          <AuthField
+            icon="account-outline"
+            label="Name"
+            placeholder="e.g. Juan Dela Cruz"
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.Name?.message}
+            autoCapitalize="words"
+            autoComplete="name"
+            textContentType="name"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => emailRef.current?.focus()}
           />
         )}
       />
@@ -94,19 +107,23 @@ export const SignUpForm: SFC = ({ClassName}) => {
         name="Email"
         control={control}
         render={({ field: { onChange, onBlur, value } }) => (
-          <CustomInput 
-            ClassName="mb-3"
-            Text={'Email'} 
-            Placeholder='(e.g. juan.delacruz@gmail.com)' 
-            Value={value} OnChange={onChange} 
-            OnBlur={onBlur} 
-            Errors={errors.Email?.message}
-            KeyboardType="email-address"
-            AutoCapitalize="none"
-            AutoCorrect={false}
-            AutoComplete="email"
-            TextContentType="emailAddress"
-            ReturnKeyType="next"
+          <AuthField
+            ref={emailRef}
+            icon="email-outline"
+            label="Email"
+            placeholder="e.g. juan.delacruz@gmail.com"
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.Email?.message}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
           />
         )}
       />
@@ -115,11 +132,19 @@ export const SignUpForm: SFC = ({ClassName}) => {
         control={control}
         render={({ field: { onChange, value } }) => (
           <CountryPicker
-            ClassName="mb-3"
-            Text="Country"
             Value={value}
             OnChange={onChange}
             Errors={errors.Country?.message}
+            RenderField={({ open, selected, errors: countryError }) => (
+              <AuthSelectField
+                icon="earth"
+                label="Country"
+                placeholder="Select your country"
+                value={selected ? `${countryFlag(selected.Code)}  ${selected.Name}` : undefined}
+                error={countryError}
+                onPress={open}
+              />
+            )}
           />
         )}
       />
@@ -127,32 +152,50 @@ export const SignUpForm: SFC = ({ClassName}) => {
         name="Password"
         control={control}
         render={({ field: { onChange, onBlur, value } }) => (
-          <PasswordInput 
-            ClassName="mb-3 border"
-            Text={'Password'} 
-            Value={value} 
-            OnChange={onChange} 
-            OnBlur={onBlur} 
-            Errors={errors.Password?.message}
+          <AuthField
+            ref={passwordRef}
+            icon="lock-outline"
+            label="Password"
+            placeholder="Enter your password"
+            secure
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.Password?.message}
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => confirmRef.current?.focus()}
           />
         )}
       />
-      { errorMessage && (
-        <S.View className='w-full mb-4 p-3 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 rounded-lg'>
-          <S.View className='flex-row items-center'>
-            <S.Text className='text-red-600 font-pregular mr-2'>⚠️</S.Text>
-            <S.Text className='text-sm text-red-700 dark:text-red-300 font-pregular flex-1'>{errorMessage}</S.Text>
-          </S.View>
-        </S.View>
-      )}
-      <TouchableButton 
-        ClassName="mt-3 mb-2" 
-        OnPress={handleSubmit(onSubmit)} 
-        Text={isLoading ? 'Creating account...' : 'Register'} 
-        BgStyle={isLoading ? 'bg-blue-400 mt-5' : 'bg-blue-700 mt-5'} 
-        TextStyle='text-white font-pbold' 
-        Disabled={isLoading}
+      <Controller
+        name="ConfirmPassword"
+        control={control}
+        render={({ field: { onChange, onBlur, value } }) => (
+          <AuthField
+            ref={confirmRef}
+            icon="lock-check-outline"
+            label="Confirm Password"
+            placeholder="Enter your password again"
+            secure
+            value={value}
+            onChangeText={onChange}
+            onBlur={onBlur}
+            error={errors.ConfirmPassword?.message}
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            returnKeyType="go"
+            onSubmitEditing={handleSubmit(onSubmit)}
+          />
+        )}
       />
-    </S.View>
+      <AuthError message={errorMessage} />
+      <View style={{ height: 8 }} />
+      <AuthButton label="Register" loading={isLoading} loadingLabel="Creating account..." onPress={handleSubmit(onSubmit)} />
+    </View>
   );
 }

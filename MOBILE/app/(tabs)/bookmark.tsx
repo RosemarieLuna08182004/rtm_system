@@ -14,6 +14,34 @@ import { RoutesChannel } from '@/constants';
 import { BookmarkTermButton } from '@/components/FormInputs';
 import { TermStatus } from '@/types/components/status';
 import { responsiveDimension } from '@/utils';
+import { useTabBarSpace } from '@/components/Navigation/FloatingTabBar';
+import { MyNotesList } from '@/components/Notes/MyNotesList';
+
+// Switch at the top of the page: the bookmarked terms, or every note the student wrote.
+const ModeSwitch: React.FC<{ mode: 'bookmarks' | 'notes'; onChange: (m: 'bookmarks' | 'notes') => void; notesCount: number }> = ({ mode, onChange, notesCount }) => (
+  <S.View className="bg-slate-100 dark:bg-slate-950 px-8 pt-4">
+    <S.View className="flex-row bg-white dark:bg-slate-900 rounded-2xl p-1 border border-blue-100 dark:border-slate-800">
+      {([['bookmarks', 'Bookmarks', 'bookmark-outline'], ['notes', 'My notes', 'notebook-outline']] as const).map(([key, label, icon]) => {
+        const active = mode === key;
+        return (
+          <S.TouchableOpacity
+            key={key}
+            onPress={() => onChange(key)}
+            activeOpacity={0.85}
+            className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${active ? 'bg-blue-700' : ''}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+          >
+            <MaterialCommunityIcons name={icon} size={16} color={active ? '#ffffff' : '#64748b'} />
+            <S.Text className={`ml-1.5 text-sm ${active ? 'text-white font-psemibold' : 'text-slate-500 dark:text-slate-400 font-pmedium'}`}>
+              {label}{key === 'notes' && notesCount > 0 ? ` (${notesCount})` : ''}
+            </S.Text>
+          </S.TouchableOpacity>
+        );
+      })}
+    </S.View>
+  </S.View>
+);
 
 // Memoized BookmarkTermButton to prevent unnecessary re-renders
 const MemoizedBookmarkTermButton = React.memo(({ Text, OnPress, Status, data, IsChapter, Disabled, OnUnbookmark, OnRefresh }: any) => (
@@ -177,6 +205,8 @@ const ProfessorNote = () => (
 );
 
 export default function Bookmark() {
+  const tabBarSpace = useTabBarSpace();
+  const [mode, setMode] = useState<'bookmarks' | 'notes'>('bookmarks');
   const router = useRouter();
   const { auth } = useAuth();
   const UserId = auth?.user?.Id ?? 0;
@@ -186,8 +216,6 @@ export default function Bookmark() {
   const theme = useThemeColors();
   const [sections, setSections] = useState<ChapterSection[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  // Volume filter: 0 = all volumes.
-  const [volumeFilter, setVolumeFilter] = useState(0);
   const { notes } = useStudy();
 
   // Server data -> list sections (already sorted by the server).
@@ -213,14 +241,9 @@ export default function Bookmark() {
     }, [bookmarkVersion, refetch])
   );
 
-  // If the chosen volume has no bookmarks left, go back to all volumes.
-  useEffect(() => {
-    if (volumeFilter && !sections.some((s) => s.chapterId === volumeFilter)) setVolumeFilter(0);
-  }, [sections, volumeFilter]);
-
-  // Filter by volume, then search the term name and the user's own notes.
+  // Search the term name and the user's own notes.
   const filteredSections = useMemo(() => {
-    const inVolume = volumeFilter ? sections.filter((s) => s.chapterId === volumeFilter) : sections;
+    const inVolume = sections;
     if (!searchQuery.trim()) return inVolume;
     const query = searchQuery.toLowerCase().trim();
     return inVolume
@@ -232,7 +255,7 @@ export default function Bookmark() {
         )
       }))
       .filter(section => section.data.length > 0);
-  }, [sections, searchQuery, volumeFilter, notes]);
+  }, [sections, searchQuery, notes]);
 
   const totalFilteredCount = useMemo(
     () => filteredSections.reduce((sum, s) => sum + s.data.length, 0),
@@ -323,7 +346,12 @@ export default function Bookmark() {
     <RequireAuth>
       <S.View className="flex-1 bg-blue-700 pt-12">
         <Header ClassName="z-90" title="Bookmarks" />
-        {showErrorState ? (
+        <ModeSwitch mode={mode} onChange={setMode} notesCount={Object.values(notes).filter((n) => (n?.text ?? '').trim()).length} />
+        {mode === 'notes' ? (
+          <S.View className="flex-1 bg-slate-100 dark:bg-slate-950 pt-3">
+            <MyNotesList bottomSpace={tabBarSpace} />
+          </S.View>
+        ) : showErrorState ? (
           <StateView Kind="error" Title="Could not load bookmarks" Message={error ?? undefined} OnRetry={handleRefresh} />
         ) : isInitialLoading ? (
           <S.View className="flex-1 bg-slate-100 dark:bg-slate-950 items-center justify-center">
@@ -334,10 +362,7 @@ export default function Bookmark() {
           <S.View className="flex-1 bg-slate-100 dark:bg-slate-950">
             {/* Header with count and search */}
             {sections.length > 0 && !showEmptyState && (
-              <S.View className="bg-slate-100 dark:bg-slate-950 z-10 px-5 py-5">
-                <S.View className="mb-5 px-3">
-                  <ProfessorNote />
-                </S.View>
+              <S.View className="bg-slate-100 dark:bg-slate-950 z-10 px-5 pt-4 pb-3">
                 <S.View className="mb-4 px-3">
                   <S.Text className="uppercase text-gray-600 dark:text-slate-300 text-lg font-pbold tracking-wider">
                     Bookmarks <S.Text className="text-gray-400 dark:text-slate-500 text-base font-pregular">({totalFilteredCount})</S.Text>
@@ -349,33 +374,6 @@ export default function Bookmark() {
                     onChangeText={setSearchQuery}
                   />
                 </S.View>
-                {sections.length > 1 && (
-                  <S.ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    className="mt-3"
-                    contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}
-                    keyboardShouldPersistTaps="handled"
-                  >
-                    {[{ chapterId: 0, title: 'All volumes', count: sections.reduce((n, s) => n + s.data.length, 0) },
-                      ...sections.map((s) => ({ chapterId: s.chapterId, title: s.title, count: s.data.length }))].map((chip) => {
-                      const active = volumeFilter === chip.chapterId;
-                      return (
-                        <S.TouchableOpacity
-                          key={chip.chapterId}
-                          onPress={() => setVolumeFilter(chip.chapterId)}
-                          className={`flex-row items-center rounded-full px-4 py-2 border ${active ? 'bg-blue-700 border-blue-700' : 'bg-white dark:bg-slate-900 border-blue-100 dark:border-slate-700'}`}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                          accessibilityLabel={`${chip.title}, ${chip.count} bookmarks`}
-                        >
-                          <S.Text className={`text-sm font-psemibold ${active ? 'text-white' : 'text-blue-900 dark:text-slate-200'}`}>{chip.title}</S.Text>
-                          <S.Text className={`ml-1.5 text-xs font-pregular ${active ? 'text-blue-100' : 'text-slate-400'}`}>{chip.count}</S.Text>
-                        </S.TouchableOpacity>
-                      );
-                    })}
-                  </S.ScrollView>
-                )}
               </S.View>
             )}
             
@@ -384,6 +382,7 @@ export default function Bookmark() {
                 contentContainerStyle={{
                   flexGrow: 1,
                   paddingHorizontal: responsiveDimension(10),
+                  paddingBottom: tabBarSpace,
                 }}
                 refreshControl={
                   <RefreshControl
@@ -458,12 +457,15 @@ export default function Bookmark() {
               <View style={{ flex: 1 }}>
                 <FlashList
                   ref={listRef}
+                  // The professors' tip scrolls away with the list (Dr. Lee's request);
+                  // the title, search and volume filter stay at the top.
+                  ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingBottom: 18 }}><ProfessorNote /></View>}
                   data={flatListData}
                   renderItem={renderItem}
                   keyExtractor={keyExtractor}
                   getItemType={getItemType}
                   contentContainerStyle={{
-                    paddingBottom: 20,
+                    paddingBottom: tabBarSpace + 8,
                     paddingTop: 10,
                     paddingHorizontal: 12,
                   }}

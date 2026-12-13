@@ -1,5 +1,5 @@
+import { showDialog } from '@/components/Dialog';
 import React from 'react';
-import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as S from '@/styles';
 import { RoutesChannel } from '@/constants';
@@ -21,7 +21,7 @@ export const TermResultRow: React.FC<Props> = ({ termId, chapterId, term, chapte
 
   const open = () => {
     if (locked) {
-      Alert.alert('Volume locked', `“${term}” is in ${chapterTitle || 'a volume'} that isn’t unlocked yet.`);
+      showDialog({ title: 'Volume locked', message: `“${term}” is in ${chapterTitle || 'a volume'} that isn’t unlocked yet.`, tone: 'warning', icon: 'lock-outline', confirmText: 'OK' });
       return;
     }
     onOpen?.();

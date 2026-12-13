@@ -95,6 +95,12 @@ export default function TermsAndConditionScreen() {
                 agree to the collection and use of information in accordance with our Privacy
                 Policy.
               </S.Text>
+              <S.Text className="text-sm text-gray-600 dark:text-slate-300 text-justify mb-2 font-pregular">
+                Notes you write on terms (&quot;My notes&quot;) are saved to your account on our
+                server, so they are kept if you unbookmark a term, reinstall the app or change
+                phones. Only you can see your notes. They are used only to show them back to you,
+                and they are deleted when you clear a note or when your account is deleted.
+              </S.Text>
             </S.View>
 
             <S.View className="mb-6">

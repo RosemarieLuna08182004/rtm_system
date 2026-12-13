@@ -4,16 +4,12 @@ import { ActivityIndicator, OnBoardingCon } from '@/components';
 import { ONBOARDING_SEEN_KEY, RoutesChannel } from '@/constants';
 import { useAuth } from '@/hooks/useAuth';
 import { getItem } from '@/utils/asyncStorage';
-import * as S from '@/styles';
-import { StatusBar } from 'expo-status-bar';
-import { usePreferences } from '@/context';
 
 // Start screen. The onboarding slides show once; after that people go straight to
-// Home (signed in) or Sign In. "About the Author" / "‹ Onboarding" open the slides on purpose.
+// Home (signed in) or Sign In. The "About the Author" links open them on purpose.
 export default function App() {
   const router = useRouter()
   const { auth, initialized } = useAuth();
-  const { isDark } = usePreferences();
   const { showOnboarding } = useLocalSearchParams<{ showOnboarding?: string }>();
   const [showSlides, setShowSlides] = useState(false);
 
@@ -39,10 +35,7 @@ export default function App() {
   if (!showSlides) return <ActivityIndicator/>;
 
   return (
-    <S.SafeAreaView className="flex-1 bg-white dark:bg-slate-900">
-      {/* The slides are white in light mode, so the status bar icons go dark there. */}
-      <StatusBar style={isDark ? "light" : "dark"} />
-      <OnBoardingCon/>
-    </S.SafeAreaView>
+    // The onboarding draws its own background behind the status bar and sets dark status-bar icons.
+    <OnBoardingCon/>
   );
 }

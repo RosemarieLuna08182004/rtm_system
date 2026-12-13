@@ -1,3 +1,4 @@
+import { showDialog } from '@/components/Dialog';
 import React, { memo, useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { BookmarkButtonProps, SFC, TermStatus } from "@/types";
 import * as S from "../../../styles";
@@ -5,9 +6,10 @@ import { useAuth } from "@/hooks";
 import { BookmarkIcon, BookmarkOutlineIcon } from "@/constants";
 import { bookmarkApi } from "@/services/api";
 import { renderStatus } from "@/utils";
-import { Alert, GestureResponderEvent, ActivityIndicator } from "react-native";
+import { GestureResponderEvent, ActivityIndicator } from "react-native";
 import { ErrorTitle } from "@/shared";
-import { useBookmarkContext } from "@/context";
+import { useBookmarkContext, useStudy } from "@/context";
+import { confirmUnbookmark } from "@/utils/confirmUnbookmark";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { errorMessageFrom } from "@/utils/errors";
 
@@ -27,6 +29,7 @@ export const BookmarkButton: SFC<BookmarkButtonProps> = memo(
     const { auth } = useAuth();
     const UserId = useMemo(()=>auth?.user?.Id ?? 0,[auth]);
     const { updateBookmarkStatus, incrementBookmarkVersion } = useBookmarkContext();
+    const { notes } = useStudy();
 
     // Local copy of the server state. The row Id is kept after the first bookmark so
     // later taps toggle the same row instead of creating a new one.
@@ -77,7 +80,7 @@ export const BookmarkButton: SFC<BookmarkButtonProps> = memo(
       } catch (error: any) {
         wantedRef.current = savedRef.current;
         setIsBookmark(savedRef.current); // back to what the server has
-        Alert.alert(ErrorTitle.m0001, errorMessageFrom(error));
+        showDialog({ title: ErrorTitle.m0001, message: errorMessageFrom(error), tone: 'danger', confirmText: 'OK' });
       } finally {
         pendingRef.current = false;
       }
@@ -88,11 +91,16 @@ export const BookmarkButton: SFC<BookmarkButtonProps> = memo(
         event.stopPropagation?.();
         if (!TermId || !UserId) return;
         const next = !wantedRef.current;
-        wantedRef.current = next;
-        setIsBookmark(next);
-        flush();
+        const apply = () => {
+          wantedRef.current = next;
+          setIsBookmark(next);
+          flush();
+        };
+        // Bookmarking is instant; removing one asks first.
+        if (next) apply();
+        else confirmUnbookmark(apply, { hasNote: !!(notes[String(TermId)]?.text ?? '').trim() });
       },
-      [TermId, UserId, flush]
+      [TermId, UserId, flush, notes]
     );
 
     const canToggle = Status === TermStatus.bookmark || Status === TermStatus.unbookmark;

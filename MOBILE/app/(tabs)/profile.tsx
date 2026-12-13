@@ -1,5 +1,5 @@
+import { showDialog } from '@/components/Dialog';
 import React from 'react';
-import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { useAuth, useSignOut } from '@/hooks';
 import { RLogoWhiteIcon, RoutesChannel } from '@/constants';
 import { IconName } from '@/utils/subjectStyle';
 import { FadeInItem } from '@/components/Motion';
+import { useTabBarSpace } from '@/components/Navigation/FloatingTabBar';
 
 // From app.json, so the footer never goes stale.
 const appVersion = Constants.expoConfig?.version;
@@ -62,6 +63,7 @@ const SectionLabel: React.FC<{ title: string }> = ({ title }) => (
 );
 
 export default function Profile() {
+  const tabBarSpace = useTabBarSpace();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDark } = usePreferences();
@@ -72,10 +74,15 @@ export default function Profile() {
   const photo: string | undefined = auth?.user?.ProfilePhoto || undefined;
 
   const confirmSignOut = () =>
-    Alert.alert('Sign out?', 'You can sign back in any time.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => signOut() },
-    ]);
+    showDialog({
+      title: 'Sign out?',
+      message: 'You can sign back in any time with your email and password.',
+      tone: 'danger',
+      icon: 'logout',
+      cancelText: 'Cancel',
+      confirmText: 'Sign out',
+      onConfirm: () => signOut(),
+    });
 
   const general: ActionProps[] = [
     { icon: 'eye', title: 'Display & Comfort', subtitle: 'Text size, dark mode and zoom', onPress: () => router.push(RoutesChannel.DISPLAY_SETTINGS) },
@@ -91,7 +98,7 @@ export default function Profile() {
   return (
     <RequireAuth>
       <S.View className="flex-1 bg-blue-50/60 dark:bg-slate-950">
-        <S.ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
+        <S.ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBarSpace + 8 }}>
           {/* Blue header with a curved bottom */}
           <S.LinearGradient
             colors={['#1e3a8a', '#1d4ed8', '#3b82f6']}

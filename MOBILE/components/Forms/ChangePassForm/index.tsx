@@ -1,3 +1,4 @@
+import { showDialog } from '@/components/Dialog';
 import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -20,7 +21,18 @@ export const ChangePassForm: SFC = ({ClassName}) => {
     resolver: yupResolver(changePassValidator)
   });
 
-  const onSubmit = async (data: any) => {
+  // Ask first; the change happens only after "Change".
+  const onSubmit = (data: any) => showDialog({
+    title: 'Change your password?',
+    message: 'Use the new password the next time you sign in.',
+    tone: 'primary',
+    icon: 'lock-reset',
+    cancelText: 'Cancel',
+    confirmText: 'Change',
+    onConfirm: () => { changePassword(data); },
+  });
+
+  const changePassword = async (data: any) => {
     setIsSubmitting(true);
     setErrorMessage(''); // Clear any previous error messages
     try {

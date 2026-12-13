@@ -1,3 +1,4 @@
+import { showDialog } from '@/components/Dialog';
 import React, { useEffect, useState } from "react";
 import { Keyboard, LayoutAnimation, Modal, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -6,10 +7,29 @@ import { usePreferences, useStudy } from "@/context";
 
 const MAX = 2000;
 
-// "My notes" for one term, kept on this phone. Shared by the Bookmarks list and the term page.
+// "My notes" for one term, saved online (with a copy on the phone for offline use).
+// Shared by the Bookmarks list, the My notes list and the term page.
+
+// Small "Saved online" / "Waiting to sync" sign, so students can see their note is safe.
+export const NoteSyncStatus: React.FC<{ termId: number; compact?: boolean }> = ({ termId, compact }) => {
+  const { notes, notesPending } = useStudy();
+  const id = String(termId);
+  const hasNote = !!(notes[id]?.text ?? '').trim();
+  const pending = notesPending.includes(id);
+  if (!hasNote && !pending) return null;
+  const color = pending ? '#d97706' : '#16a34a';
+  return (
+    <View style={styles.syncRow} accessibilityLabel={pending ? 'Waiting to sync. Your note will be saved online when you are connected.' : 'Saved online'}>
+      <MaterialCommunityIcons name={pending ? 'cloud-sync-outline' : 'cloud-check-outline'} size={compact ? 13 : 15} color={color} />
+      <Text style={[styles.syncText, { color, fontSize: compact ? 11 : 12 }]}>
+        {pending ? (compact ? 'Waiting to sync' : 'Waiting to sync · saves online when connected') : 'Saved online'}
+      </Text>
+    </View>
+  );
+};
 
 // Panel that slides up from the bottom to write or edit the note.
-export const NoteSheet: React.FC<{ visible: boolean; termId: number; termName: string; onClose: () => void }> = ({ visible, termId, termName, onClose }) => {
+export const NoteSheet: React.FC<{ visible: boolean; termId: number; termName: string; chapterId?: number; volume?: string; onClose: () => void }> = ({ visible, termId, termName, chapterId, volume, onClose }) => {
   const { notes, saveNote } = useStudy();
   const { isDark } = usePreferences();
   const insets = useSafeAreaInsets();
@@ -25,7 +45,7 @@ export const NoteSheet: React.FC<{ visible: boolean; termId: number; termName: s
 
   useEffect(() => { if (visible) setDraft(notes[String(termId)]?.text ?? ''); }, [visible, termId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const close = () => { saveNote(termId, draft); onClose(); };
+  const close = () => { saveNote(termId, draft, { term: termName, chapterId, volume }); onClose(); };
   const c = isDark ? dark : light;
 
   return (
@@ -52,13 +72,26 @@ export const NoteSheet: React.FC<{ visible: boolean; termId: number; termName: s
             accessibilityLabel={`Notes for ${termName}`}
           />
           <View style={styles.metaRow}>
-            <Text style={styles.meta}>Saved on this phone · {draft.length}/{MAX}</Text>
+            <Text style={styles.meta}>{draft.length}/{MAX}</Text>
             {!!draft && (
-              <Pressable onPress={() => setDraft('')} hitSlop={8} accessibilityRole="button">
+              <Pressable
+                onPress={() => showDialog({
+                  title: 'Clear this note?',
+                  message: 'Everything you wrote here will be erased when you save.',
+                  tone: 'danger',
+                  icon: 'eraser',
+                  cancelText: 'Keep it',
+                  confirmText: 'Clear',
+                  onConfirm: () => setDraft(''),
+                })}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
                 <Text style={styles.clear}>Clear</Text>
               </Pressable>
             )}
           </View>
+          <View style={{ marginTop: 6 }}><NoteSyncStatus termId={termId} /></View>
           <TouchableOpacity onPress={close} activeOpacity={0.85} style={styles.save} accessibilityRole="button">
             <Text style={styles.saveText}>Save note</Text>
           </TouchableOpacity>
@@ -69,7 +102,7 @@ export const NoteSheet: React.FC<{ visible: boolean; termId: number; termName: s
 };
 
 // Card on the term page (bookmarked terms): shows the note, or invites writing one.
-export const TermNotesCard: React.FC<{ termId: number; termName: string }> = ({ termId, termName }) => {
+export const TermNotesCard: React.FC<{ termId: number; termName: string; chapterId?: number; volume?: string }> = ({ termId, termName, chapterId, volume }) => {
   const { notes } = useStudy();
   const { isDark } = usePreferences();
   const [open, setOpen] = useState(false);
@@ -92,8 +125,9 @@ export const TermNotesCard: React.FC<{ termId: number; termName: string }> = ({ 
         <Text style={[styles.cardBody, { color: text ? c.text : c.muted }]}>
           {text || 'Write your own reminders for this term: a mnemonic, an exam tip, anything that helps.'}
         </Text>
+        {!!text && <View style={{ marginTop: 10 }}><NoteSyncStatus termId={termId} compact /></View>}
       </TouchableOpacity>
-      <NoteSheet visible={open} termId={termId} termName={termName} onClose={() => setOpen(false)} />
+      <NoteSheet visible={open} termId={termId} termName={termName} chapterId={chapterId} volume={volume} onClose={() => setOpen(false)} />
     </View>
   );
 };
@@ -121,4 +155,6 @@ const styles = StyleSheet.create({
   cardAction: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#eff6ff', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
   cardActionText: { marginLeft: 4, fontSize: 12, color: '#1d4ed8', fontFamily: 'Poppins_600SemiBold' },
   cardBody: { fontSize: 14, lineHeight: 21, fontFamily: 'Poppins_400Regular' },
+  syncRow: { flexDirection: 'row', alignItems: 'center' },
+  syncText: { marginLeft: 5, fontFamily: 'Poppins_500Medium' },
 });

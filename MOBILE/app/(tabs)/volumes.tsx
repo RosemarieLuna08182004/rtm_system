@@ -1,5 +1,6 @@
+import { showDialog } from '@/components/Dialog';
 import React, { useMemo, useState } from "react"
-import { Alert, RefreshControl } from "react-native"
+import { RefreshControl } from "react-native"
 import { useRouter } from "expo-router"
 import { FlashList } from "@shopify/flash-list"
 import { MaterialCommunityIcons } from "@expo/vector-icons"
@@ -9,6 +10,7 @@ import { RequireAuth, usePreferences } from "@/context"
 import { useAuth, useGetAllVolumes } from "@/hooks"
 import { RoutesChannel } from "@/constants"
 import { subjectStyle } from "@/utils/subjectStyle"
+import { useTabBarSpace } from '@/components/Navigation/FloatingTabBar';
 
 interface VolumeRow {
 	ChapterId: number
@@ -19,6 +21,7 @@ interface VolumeRow {
 
 // All volumes, each with its own icon. Terms are searched inside each volume.
 export default function Volumes() {
+	const tabBarSpace = useTabBarSpace()
 	const router = useRouter()
 	const { isDark } = usePreferences()
 	const { auth } = useAuth()
@@ -39,7 +42,7 @@ export default function Volumes() {
 
 	const openVolume = (volume: VolumeRow) => {
 		if (volume.locked) {
-			Alert.alert('Volume locked', `${volume.Title} isn’t unlocked yet.`)
+			showDialog({ title: 'Volume locked', message: `${volume.Title} isn’t unlocked yet.`, tone: 'warning', icon: 'lock-outline', confirmText: 'OK' })
 			return
 		}
 		router.push({ pathname: RoutesChannel.TERM, params: { ChapterId: volume.ChapterId } })
@@ -78,7 +81,7 @@ export default function Volumes() {
 							keyExtractor={(v) => String(v.ChapterId)}
 							ListHeaderComponent={listHeader}
 							keyboardShouldPersistTaps="handled"
-							contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 30 }}
+							contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: tabBarSpace + 8 }}
 							refreshControl={<RefreshControl refreshing={loading && volumes.length > 0} onRefresh={() => refetch()} />}
 							ListEmptyComponent={
 								<StateView ClassName="py-12" Kind="empty" Icon="bookshelf" Title="No volumes yet" Message="Volumes will appear here once they’re available." OnAction={() => refetch()} ActionLabel="Refresh" />

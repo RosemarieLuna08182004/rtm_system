@@ -1,16 +1,18 @@
+import { showDialog } from '@/components/Dialog';
 import { SFC, TermButtonProps, TermStatus } from "@/types";
 import React, { useMemo, useCallback, useRef, useState, memo } from "react";
 import { renderStatus } from "@/utils";
 import * as S from '@/styles';
 import { BookmarkIcon } from '@/constants';
 import { useAuth } from "@/hooks";
-import { Alert, GestureResponderEvent, Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
+import { GestureResponderEvent, Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ErrorTitle } from "@/shared";
 import { useBookmarkContext, useStudy } from "@/context";
 import { bookmarkApi } from "@/services/api";
 import { errorMessageFrom } from "@/utils/errors";
 import { NoteSheet } from "../../Notes";
+import { confirmUnbookmark } from "@/utils/confirmUnbookmark";
 
 // One bookmarked term on the Bookmarks screen: a slim row that opens the term. The round
 // note button is filled (with a dot) when the term has a note and opens the notes panel;
@@ -40,8 +42,7 @@ const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
 
   // Removed from the list straight away; the server is updated in the background and the
   // list is reloaded if that fails, so the bookmark comes back.
-  const handleUnbookmark = useCallback(async (event: GestureResponderEvent) => {
-    event.stopPropagation();
+  const removeBookmark = useCallback(async () => {
     if (removingRef.current || !OnUnbookmark || !data?.UserTermsId) return;
     removingRef.current = true;
     OnUnbookmark();
@@ -52,12 +53,18 @@ const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
         incrementBookmarkVersion('remove');
       }
     } catch (error: any) {
-      Alert.alert(ErrorTitle.m0001, errorMessageFrom(error));
+      showDialog({ title: ErrorTitle.m0001, message: errorMessageFrom(error), tone: 'danger', confirmText: 'OK' });
       OnRefresh?.();
     } finally {
       removingRef.current = false;
     }
   }, [OnUnbookmark, OnRefresh, data?.UserTermsId, TermId, UserId, updateBookmarkStatus, incrementBookmarkVersion]);
+
+  // Asks first (Dr. Lee's request); the note, if any, is kept.
+  const handleUnbookmark = useCallback((event: GestureResponderEvent) => {
+    event.stopPropagation();
+    confirmUnbookmark(removeBookmark, { term: displayText, hasNote });
+  }, [removeBookmark, displayText, hasNote]);
 
   return (
     <>
@@ -91,7 +98,7 @@ const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
           </Pressable>
         </S.View>
       </S.TouchableOpacity>
-      <NoteSheet visible={open} termId={TermId} termName={displayText} onClose={() => setOpen(false)} />
+      <NoteSheet visible={open} termId={TermId} termName={displayText} chapterId={Number((data as any)?.ChapterId) || undefined} volume={(data as any)?.chapterTitle || undefined} onClose={() => setOpen(false)} />
     </>
   );
 };

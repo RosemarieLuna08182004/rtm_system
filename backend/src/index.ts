@@ -22,6 +22,7 @@ import {
 } from "./controllers";
 import StorageController from "./controllers/storageController";
 import NotificationController from "./controllers/setupControllers/notificationController";
+import NoteController from "./controllers/transactionControllers/noteController";
 
 export const app = express();
 export let httpServer: ReturnType<typeof http.createServer>;
@@ -66,6 +67,7 @@ export const Main = async () => {
       UserTermController,
       StorageController,
       NotificationController,
+      NoteController,
     ],
     app,
   );

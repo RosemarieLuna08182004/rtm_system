@@ -1,5 +1,6 @@
+import { showDialog } from '@/components/Dialog';
 import React, { useCallback, useMemo, useRef, useState } from "react"
-import { Alert, FlatList, Keyboard, TouchableOpacity, View, NativeScrollEvent, NativeSyntheticEvent, RefreshControl, TextInput } from "react-native"
+import { FlatList, Keyboard, TouchableOpacity, View, NativeScrollEvent, NativeSyntheticEvent, RefreshControl, TextInput } from "react-native"
 import { useRouter } from "expo-router"
 import { useRoute, useFocusEffect } from "@react-navigation/native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -143,7 +144,7 @@ export default function TermScreen() {
 	titleRef.current = title
 	const openTerm = useCallback((term: TermRow) => {
 		if (term.Status === TermStatus.lock) {
-			Alert.alert('Locked', `“${term.Term}” isn’t unlocked yet.`)
+			showDialog({ title: 'Term locked', message: `“${term.Term}” isn’t unlocked yet.`, tone: 'warning', icon: 'lock-outline', confirmText: 'OK' })
 			return
 		}
 		router.push({ pathname: RoutesChannel.TERM_LINE, params: { ChapterId, TermId: term.TermId, Term: term.Term, Volume: titleRef.current } })

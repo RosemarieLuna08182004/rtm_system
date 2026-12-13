@@ -11,13 +11,15 @@ interface CountryPickerProps {
   OnChange: (code: string) => void;
   Errors?: string;
   Placeholder?: string;
+  /** Draws the field yourself (used by the sign-up screen's design); tap calls open(). */
+  RenderField?: (field: { open: () => void; selected?: Country; errors?: string }) => React.ReactNode;
 }
 
 /**
  * A form field that looks like CustomInput; tapping it opens a searchable list of
  * the Google Play countries (shared/data/countries.ts).
  */
-export const CountryPicker = ({ ClassName = '', Text = 'Country', Value, OnChange, Errors, Placeholder = 'Select your country' }: CountryPickerProps) => {
+export const CountryPicker = ({ ClassName = '', Text = 'Country', Value, OnChange, Errors, Placeholder = 'Select your country', RenderField }: CountryPickerProps) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const selected = COUNTRIES.find((c) => c.Code === Value);
@@ -33,6 +35,7 @@ export const CountryPicker = ({ ClassName = '', Text = 'Country', Value, OnChang
 
   return (
     <S.View className={`mb-4 ${ClassName}`}>
+      {RenderField ? RenderField({ open: () => setOpen(true), selected, errors: Errors }) : (<>
       <S.Text className="text-gray-700 dark:text-slate-300 text-medium font-pmedium mb-1.5">{Text}</S.Text>
       <S.TouchableOpacity
         onPress={() => setOpen(true)}
@@ -48,6 +51,7 @@ export const CountryPicker = ({ ClassName = '', Text = 'Country', Value, OnChang
         <S.Text className="text-gray-400 text-lg">▾</S.Text>
       </S.TouchableOpacity>
       {Errors ? <S.Text className="text-red-500 text-xs mt-1.5 ml-1 font-pregular">{Errors}</S.Text> : null}
+      </>)}
 
       <Modal visible={open} animationType="slide" onRequestClose={close} presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : undefined}>
         <S.SafeAreaView className="flex-1 bg-white dark:bg-slate-950">
