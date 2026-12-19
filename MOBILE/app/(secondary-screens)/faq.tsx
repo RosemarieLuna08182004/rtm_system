@@ -85,7 +85,7 @@ export default function FaqScreen() {
 								const expanded = open === item.q || !!query.trim()
 								return (
 									<FadeInItem key={item.q} index={index++}>
-										<Animated.View layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}>
+										<Animated.View collapsable={false} layout={LinearTransition.duration(220).reduceMotion(ReduceMotion.System)}>
 											<S.TouchableOpacity
 												onPress={() => setOpen(open === item.q ? null : item.q)}
 												activeOpacity={0.85}
@@ -100,7 +100,7 @@ export default function FaqScreen() {
 													<MaterialCommunityIcons name={expanded ? 'chevron-up' : 'chevron-down'} size={24} color={accent} />
 												</S.View>
 												{expanded && (
-													<Animated.View entering={FadeIn.duration(250).reduceMotion(ReduceMotion.System)}>
+													<Animated.View collapsable={false} entering={FadeIn.duration(250).reduceMotion(ReduceMotion.System)}>
 														<S.Text className="mt-2 text-sm font-pregular leading-5 text-slate-600 dark:text-slate-300">{item.a}</S.Text>
 													</Animated.View>
 												)}

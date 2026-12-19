@@ -225,6 +225,10 @@ export const AuthButton: React.FC<{ label: string; onPress: () => void; loading?
   <Pressable
     onPress={onPress}
     disabled={loading}
+    // Never merged into its parent. While loading the button is disabled (not focusable), so
+    // Android would otherwise merge this wrapper away and move the gradient to a new parent,
+    // just as sign-in swaps the screen for Home: "View already has a parent" crash (10.3.0).
+    collapsable={false}
     accessibilityRole="button"
     accessibilityState={{ disabled: !!loading, busy: !!loading }}
     style={{ marginTop: 8, borderRadius: 14, boxShadow: '0px 10px 22px rgba(37, 99, 235, 0.28), 0px 2px 6px rgba(37, 99, 235, 0.2)' }}

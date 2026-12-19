@@ -7,31 +7,42 @@ import * as S from '@/styles'
 import { useRouter } from "expo-router";
 
 // Blue tab header: R logo | screen title, and the "About the Author" pill.
-export const Header: SFC<HeaderProps> = ({ ClassName, tintColor, title }) => {
+export const Header: SFC<HeaderProps> = ({ ClassName, tintColor, title, subtitle, artIcon }) => {
 	const router = useRouter();
+	const tall = !!subtitle;
 
 	return (
-		<S.View className={`bg-blue-700 ${ClassName ?? ''}`}>
+		<S.View className={`${tall ? '' : 'bg-blue-700'} ${ClassName ?? ''}`}>
 			<S.LinearGradient
-				colors={['#1d4ed8', '#1d4ed8', '#2563eb']}
+				colors={tall ? ['#0b1f6b', '#1d4ed8', '#3b82f6'] : ['#1d4ed8', '#1d4ed8', '#2563eb']}
 				start={{ x: 0, y: 0 }}
 				end={{ x: 1, y: 1 }}
-				style={{ paddingVertical: 12, paddingHorizontal: 18 }}
+				style={tall
+					? { paddingTop: 14, paddingBottom: 46, paddingHorizontal: 18, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }
+					: { paddingVertical: 12, paddingHorizontal: 18 }}
 			>
+				{artIcon && (
+					<S.View pointerEvents="none" style={{ position: 'absolute', right: 120, top: -30, opacity: 0.12 }}>
+						<MaterialCommunityIcons name={artIcon as any} size={170} color="#ffffff" />
+					</S.View>
+				)}
 				<S.View className="flex-row items-center min-h-14">
 					<S.View className="flex-1 flex-row items-center">
 						<S.Image source={RLogoWhiteIcon} className="w-[44px] h-[44px]" resizeMode="contain" tintColor={tintColor ?? ""} />
 						{title && (
 							<>
 								<S.View className="h-8 w-px bg-white/50 mx-4" />
-								<S.Text
-									className="flex-shrink text-white text-2xl font-pbold"
-									style={styles.titleText}
-									numberOfLines={1}
-									accessibilityRole="header"
-								>
-									{title}
-								</S.Text>
+								<S.View className="flex-shrink">
+									<S.Text
+										className="text-white text-2xl font-pbold"
+										style={styles.titleText}
+										numberOfLines={1}
+										accessibilityRole="header"
+									>
+										{title}
+									</S.Text>
+									{subtitle && <S.Text className="text-blue-100 text-xs font-pregular" numberOfLines={1}>{subtitle}</S.Text>}
+								</S.View>
 							</>
 						)}
 					</S.View>

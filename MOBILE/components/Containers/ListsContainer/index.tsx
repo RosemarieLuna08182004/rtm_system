@@ -170,7 +170,7 @@ export const ListsContainer: SFC<ListsContainerProps> = memo(({
           className="absolute right-0 top-0 bottom-0 w-1.5 bg-black/10 rounded overflow-hidden"
           onLayout={(e) => setContainerHeight(e.nativeEvent.layout.height)}
         >
-          <Animated.View
+          <Animated.View collapsable={false}
             className="w-full bg-black/30 rounded"
             style={{
               height: indicatorHeight,

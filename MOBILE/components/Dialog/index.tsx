@@ -107,11 +107,11 @@ export const DialogHost: React.FC = () => {
 
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => finish(twoButtons ? 'cancel' : 'confirm')}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.dim, dimStyle]}>
+      <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, styles.dim, dimStyle]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => twoButtons && finish('cancel')} accessibilityLabel="Close" />
       </Animated.View>
       <View style={styles.center} pointerEvents="box-none">
-        <Animated.View style={[styles.card, { backgroundColor: c.card }, cardStyle]} accessibilityViewIsModal accessibilityRole="alert">
+        <Animated.View collapsable={false} style={[styles.card, { backgroundColor: c.card }, cardStyle]} accessibilityViewIsModal accessibilityRole="alert">
           <View style={[styles.ring, { backgroundColor: c.ring }]}>
             <View style={[styles.badge, { backgroundColor: c.soft }]}>
               <MaterialCommunityIcons name={current.icon ?? tone.icon} size={30} color={tone.fg} />

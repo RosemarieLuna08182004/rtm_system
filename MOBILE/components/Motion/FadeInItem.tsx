@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
-import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { StyleProp, ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useAppear } from './useAppear';
 
 interface Props {
   // Position in a list: each item starts a little after the one before it (capped).
@@ -23,11 +24,11 @@ export const markScreenOpened = () => { screenOpenedAt = Date.now(); };
 export const FadeInItem: React.FC<Props> = ({ index = 0, style, children }) => {
   // Decided once, when the row first mounts, so a row never switches between the two.
   const animate = useRef(index < MAX_ANIMATED_INDEX && Date.now() - screenOpenedAt < OPENING_WINDOW_MS).current;
-  if (!animate) return <View style={style}>{children}</View>;
+  // Opacity/transform only (see useAppear): Reanimated's entering animations crashed Android.
+  const appear = useAppear({ delay: index * 45, enabled: animate });
   return (
-    <Animated.View
-      entering={FadeInDown.duration(380).delay(index * 45).reduceMotion(ReduceMotion.System)}
-      style={style}
+    <Animated.View collapsable={false}
+      style={[style, appear]}
       // Fade as one layer: on Android, card shadows inside a fading view otherwise show as dark boxes.
       renderToHardwareTextureAndroid
       needsOffscreenAlphaCompositing

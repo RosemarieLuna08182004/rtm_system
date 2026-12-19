@@ -32,6 +32,29 @@ describe("getIllustrationsModel", () => {
     ]);
   });
 
+  it("puts featured terms (Angina pectoris) first, then the day's order", async () => {
+    (GetService.byFields as jest.Mock)
+      .mockResolvedValueOnce(chapters)
+      .mockResolvedValueOnce([
+        { TermId: 5, Term: "Aorta", ChapterId: 1, Illustration: "https://x/aorta.jpg" },
+        { TermId: 7, Term: "Atrium", ChapterId: 1, Illustration: "https://x/atrium.jpg" },
+        { TermId: 43, Term: "Angina Pectoris ", ChapterId: 1, Illustration: "https://x/angina.jpg" },
+      ]);
+    const result = await getIllustrationsModel(7, 2, "2026-11-06");
+    expect(result.data.map((t: any) => t.TermId)).toEqual([43, 5]);
+    expect(result.data.map((t: any) => !!t.Featured)).toEqual([true, false]);
+  });
+
+  it("leaves out a featured term whose volume is locked", async () => {
+    (GetService.byFields as jest.Mock)
+      .mockResolvedValueOnce(chapters)
+      .mockResolvedValueOnce([
+        { TermId: 5, Term: "Aorta", ChapterId: 1, Illustration: "https://x/aorta.jpg" },
+        { TermId: 43, Term: "Angina pectoris", ChapterId: 2, Illustration: "https://x/angina.jpg" },
+      ]);
+    expect((await getIllustrationsModel(7, 8, "2026-11-06")).data.map((t: any) => t.TermId)).toEqual([5]);
+  });
+
   it("returns an empty list when nothing is unlocked", async () => {
     (GetService.byFields as jest.Mock)
       .mockResolvedValueOnce([{ ChapterId: 2, Title: "Bones", Status: "Lock" }])

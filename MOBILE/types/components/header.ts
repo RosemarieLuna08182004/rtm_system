@@ -4,6 +4,9 @@ export interface HeaderProps {
     visible?: string;
     ToggleFetch?: boolean;
     title?: string;
+    // Taller header with a line under the title, rounded bottom and a faded icon (Bookmarks).
+    subtitle?: string;
+    artIcon?: string;
 }
 
 export interface ProfileHeaderProps {

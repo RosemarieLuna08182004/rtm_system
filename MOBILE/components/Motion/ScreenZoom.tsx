@@ -109,12 +109,12 @@ export const ScreenZoom: React.FC<{ children: React.ReactNode }> = ({ children }
     <View style={{ flex: 1 }}>
       <GestureDetector gesture={gesture}>
         <View style={{ flex: 1, overflow: 'hidden' }} collapsable={false}>
-          <Animated.View style={[{ flex: 1 }, zoomStyle]}>{children}</Animated.View>
+          <Animated.View collapsable={false} style={[{ flex: 1 }, zoomStyle]}>{children}</Animated.View>
         </View>
       </GestureDetector>
 
       {zoomed && (
-        <Animated.View
+        <Animated.View collapsable={false}
           entering={FadeInDown.duration(220).reduceMotion(ReduceMotion.System)}
           exiting={FadeOutDown.duration(180).reduceMotion(ReduceMotion.System)}
           style={{

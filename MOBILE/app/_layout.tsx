@@ -44,7 +44,6 @@ export default function RootLayout() {
         <AuthProvider>
           <StudyProvider>
           <BookmarkProvider>
-            <ToasterManager />
             <DialogHost />
               {/* Pinch with two fingers to magnify any screen. */}
               <ThemedNavigation>
@@ -58,6 +57,8 @@ export default function RootLayout() {
               </Stack>
               </ScreenZoom>
               </ThemedNavigation>
+            {/* Short messages float above every screen. */}
+            <ToasterManager />
           </BookmarkProvider>
           </StudyProvider>
         </AuthProvider>

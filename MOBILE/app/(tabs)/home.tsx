@@ -15,6 +15,7 @@ import { useApiQuery } from "@/hooks/api/useApiQuery"
 import { RLogoWhiteIcon, RoutesChannel } from "@/constants"
 import { IllustratedTerm, IndexTerm, studyApi } from "@/services/api"
 import { useTabBarSpace } from '@/components/Navigation/FloatingTabBar';
+import { orderForHome, useHomePicks } from '@/context/HomePicks';
 
 const NO_ILLUSTRATIONS: IllustratedTerm[] = []
 const CARD_SHADOW = { shadowColor: '#1d4ed8', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 }
@@ -70,6 +71,9 @@ export default function Home() {
 		[userId],
 		{ enabled: !!userId, initialData: NO_ILLUSTRATIONS, cacheKey: `illustrations.home.${userId}` },
 	)
+	// Dr. Oliva's featured terms first, then the illustrations the student pinned, then today's.
+	const { picks } = useHomePicks()
+	const homeIllustrations = useMemo(() => orderForHome(illustrations, picks), [illustrations, picks])
 
 	// Bookmarks, reloaded when coming back after a bookmark changed elsewhere.
 	const { groups, refetch: refetchBookmarks } = useGetMyBookmarks(userId)
@@ -209,10 +213,10 @@ export default function Home() {
 							)}
 
 							{/* Illustrations. Proposal for Dr. Oliva: replaces the volumes list, which repeats the Volumes tab. */}
-							{illustrations.length > 0 && (
+							{homeIllustrations.length > 0 && (
 								<>
 									<SectionTitle title="Illustrations" action="See all" onAction={() => router.push(RoutesChannel.ILLUSTRATIONS)} />
-									<IllustrationCarousel items={illustrations} onOpen={(t) => openTerm(t.TermId, t.ChapterId, t.Term)} />
+									<IllustrationCarousel items={homeIllustrations} onOpen={(t) => openTerm(t.TermId, t.ChapterId, t.Term)} />
 								</>
 							)}
 

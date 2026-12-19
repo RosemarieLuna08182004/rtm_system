@@ -18,9 +18,8 @@ export default function TabsLayout() {
                 tabBar={(props) => <FloatingTabBar {...props} />}
                 screenOptions={{
                     headerShown: false,
-                    // All four tabs are prepared once at start, so switching never has to build a
-                    // screen mid-animation (that build is what made switching stutter).
-                    lazy: false,
+                    // Each tab is built the first time it is opened. Building all four at once right
+                    // after sign-in ran their fade-in animations together and crashed Android (10.3.0).
                     // No tab-switch animation: on Android it could leave a newly opened tab blank.
                     // Each tab's cards still fade in when it opens.
                 }}>

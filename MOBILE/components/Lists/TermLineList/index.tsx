@@ -15,6 +15,8 @@ import { FadeInItem } from '@/components/Motion';
 import { useBookmarkContext } from '@/context/BookmarkContext';
 import { TermStatus } from '@/types';
 import { TermNotesCard } from '@/components/Notes';
+import { PinToHomeButton } from '@/components/Home/PinToHomeButton';
+import type { IllustratedTerm } from '@/services/api';
 
 export interface TermLineListProps {
   Refetch : GenericFunction
@@ -32,7 +34,7 @@ type ListItem =
 const ILLUSTRATION_SHADOW = { shadowColor: '#1d4ed8', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 };
 
 // The illustration is the first and largest thing on the screen: blue frame, glow, tap to enlarge.
-const IllustrationHero: React.FC<{ uri: string; termName: string }> = ({ uri, termName }) => {
+const IllustrationHero: React.FC<{ uri: string; termName: string; pinItem?: IllustratedTerm }> = ({ uri, termName, pinItem }) => {
   const { width } = useWindowDimensions();
   const { isDark } = usePreferences();
   const height = Math.min(420, Math.round((width - 24) * 0.85));
@@ -68,6 +70,8 @@ const IllustrationHero: React.FC<{ uri: string; termName: string }> = ({ uri, te
           </S.View>
         </S.LinearGradient>
       </ImageZoomViewer>
+      {/* Outside the zoom area, so pinning never opens the picture. */}
+      {pinItem && <PinToHomeButton item={pinItem} />}
     </S.View>
   );
 };
@@ -126,7 +130,13 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
   const renderCard = useCallback((item: ListItem) => {
     switch (item.type) {
       case 'illustration':
-        return <IllustrationHero uri={item.illustration} termName={termName} />;
+        return (
+          <IllustrationHero
+            uri={item.illustration}
+            termName={termName}
+            pinItem={termName ? { TermId: Number(TermId), Term: termName, ChapterId: Number(ChapterId ?? term?.ChapterId ?? 0), ChapterTitle: String(route.params?.Volume ?? ''), Illustration: item.illustration } : undefined}
+          />
+        );
 
       case 'focus':
         return (
@@ -170,7 +180,7 @@ export const TermLineList: SFC<TermLineListProps> = ({ClassName, Refetch}) => {
       default:
         return null;
     }
-  }, [termName, TermId]);
+  }, [termName, TermId, ChapterId, term?.ChapterId, route.params?.Volume]);
 
   // Each block slides in a moment after the one above it.
   const renderItem: FlashListProps<ListItem>['renderItem'] = useCallback(({ item, index }) => (

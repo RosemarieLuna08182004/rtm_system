@@ -112,9 +112,9 @@ const TabItem = React.memo(function TabItem({ index, tabWidth, pillX, meta, focu
       accessibilityLabel={accessibilityLabel}
       android_ripple={{ color: 'transparent' }}
     >
-      <Animated.View style={[styles.tabContent, contentStyle]}>
-        <Animated.View style={[styles.tabContent, inactiveStyle]}>{layer(false)}</Animated.View>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabContent, activeStyle]}>{layer(true)}</Animated.View>
+      <Animated.View collapsable={false} style={[styles.tabContent, contentStyle]}>
+        <Animated.View collapsable={false} style={[styles.tabContent, inactiveStyle]}>{layer(false)}</Animated.View>
+        <Animated.View collapsable={false} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.tabContent, activeStyle]}>{layer(true)}</Animated.View>
       </Animated.View>
     </Pressable>
   );
@@ -151,25 +151,28 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
-  // Glide to the new height when the phone's navigation bar appears or disappears.
-  const lift = useSharedValue(bottom);
-  useEffect(() => { lift.value = withTiming(bottom, { duration: 260, easing: Easing.out(Easing.cubic) }); }, [bottom, lift]);
-  const liftStyle = useAnimatedStyle(() => ({ bottom: lift.value }));
-
   // Out of the way while typing (e.g. searching), so it doesn't ride up on the keyboard.
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  // The bar stays mounted and only slides/fades (transform and opacity). Removing it, or
+  // animating its 'bottom', while the tabs were being built right after sign-in crashed
+  // Android in 10.3.0 ("addViewAt: failed to insert view").
+  const [keyboardOpen, setKeyboardOpen] = useState(() => Platform.OS === 'android' && Keyboard.isVisible());
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  if (keyboardOpen) return null;
+  const away = useSharedValue(keyboardOpen ? 1 : 0);
+  useEffect(() => { away.value = withTiming(keyboardOpen ? 1 : 0, { duration: 180 }); }, [keyboardOpen, away]);
+  const awayStyle = useAnimatedStyle(() => ({
+    opacity: 1 - away.value,
+    transform: [{ translateY: away.value * (barHeight + bottom + 20) }],
+  }));
 
   const inactive = isDark ? '#94a3b8' : '#475569';
   return (
     // No strip behind the bar: it floats over the page (only the bar itself takes taps).
-    <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: 14, right: 14 }, liftStyle]}>
+    <Animated.View collapsable={false} pointerEvents={keyboardOpen ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 14, right: 14, bottom }, awayStyle]}>
       <View
         onLayout={onLayout}
         style={[
@@ -187,7 +190,7 @@ export function FloatingTabBar({ state, navigation, descriptors }: BottomTabBarP
       >
         {/* The gliding blue pill behind the open tab */}
         {tabWidth > 0 && (
-          <Animated.View
+          <Animated.View collapsable={false}
             pointerEvents="none"
             style={[styles.pill, { width: tabWidth - PILL_GAP * 2, top: PILL_GAP, bottom: PILL_GAP }, pillStyle]}
           >

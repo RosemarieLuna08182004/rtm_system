@@ -103,8 +103,8 @@ export const OnBoardingCon: SFC = () => {
                 accessibilityLabel={`Page ${i + 1} of ${PAGES.length}`}
                 accessibilityState={{ selected: currentIndex === i }}
               >
-                <Animated.View style={[styles.dot, { transform: [{ scale }] }]}>
-                  <Animated.View style={[styles.dotFill, { opacity: fill }]} />
+                <Animated.View collapsable={false} style={[styles.dot, { transform: [{ scale }] }]}>
+                  <Animated.View collapsable={false} style={[styles.dotFill, { opacity: fill }]} />
                 </Animated.View>
               </TouchableOpacity>
             );

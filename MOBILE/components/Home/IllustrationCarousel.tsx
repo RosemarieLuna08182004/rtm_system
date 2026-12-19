@@ -2,13 +2,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import Animated, {
-  Extrapolation, FadeInDown, interpolate, ReduceMotion, runOnJS, SharedValue,
+  Extrapolation, interpolate, runOnJS, SharedValue,
   useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue,
 } from 'react-native-reanimated';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as S from '@/styles';
 import ImageZoomViewer from '@/components/ImageZoomViewer';
 import { IllustratedTerm } from '@/services/api';
+import { useAppear } from '@/components/Motion/useAppear';
+
+// Fades the whole carousel up into place (opacity/transform only; see useAppear).
+const CarouselAppear: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const appear = useAppear({ delay: 60, duration: 500 });
+  return <Animated.View collapsable={false} style={[{ marginHorizontal: -18 }, appear]}>{children}</Animated.View>;
+};
 
 const GAP = 14;
 const AUTO_PLAY_MS = 4800;     // time on each card when nobody is touching it
@@ -53,7 +60,7 @@ const Card: React.FC<{ item: IllustratedTerm; index: number; width: number; heig
   });
 
   return (
-    <Animated.View style={[{ width, height, marginRight: GAP, borderRadius: 28 }, cardStyle]}>
+    <Animated.View collapsable={false} style={[{ width, height, marginRight: GAP, borderRadius: 28 }, cardStyle]}>
       <S.LinearGradient colors={['#1e3a8a', '#2563eb', '#38bdf8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 28, padding: 4 }}>
         <S.View className="flex-1 rounded-[24px] bg-white overflow-hidden">
           <ImageZoomViewer images={[{ uri: item.Illustration }]} imageIndex={0}>
@@ -78,7 +85,7 @@ const Card: React.FC<{ item: IllustratedTerm; index: number; width: number; heig
             pointerEvents="box-none"
             style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '52%', justifyContent: 'flex-end', paddingHorizontal: 18, paddingBottom: 18 }}
           >
-            <Animated.View style={captionStyle} pointerEvents="box-none">
+            <Animated.View collapsable={false} style={captionStyle} pointerEvents="box-none">
               <S.View className="self-start rounded-full bg-white/20 border border-white/30 px-3 py-1" pointerEvents="none">
                 <S.Text className="text-white text-[10px] uppercase tracking-widest font-pbold" numberOfLines={1}>{item.ChapterTitle}</S.Text>
               </S.View>
@@ -108,11 +115,13 @@ const Dot: React.FC<{ index: number; step: number; scrollX: SharedValue<number> 
   const animated = useAnimatedStyle(() => {
     const input = [(index - 1) * step, index * step, (index + 1) * step];
     return {
-      width: interpolate(scrollX.value, input, [7, 24, 7], Extrapolation.CLAMP),
+      // Grows with scale (not width): animating size or position values while screens were
+      // being built made Android crash, so only transform and opacity move here.
+      transform: [{ scale: interpolate(scrollX.value, input, [1, 1.45, 1], Extrapolation.CLAMP) }] as const,
       opacity: interpolate(scrollX.value, input, [0.35, 1, 0.35], Extrapolation.CLAMP),
     };
   });
-  return <Animated.View style={[{ height: 7, borderRadius: 4, marginHorizontal: 3, backgroundColor: '#2563eb' }, animated]} />;
+  return <Animated.View collapsable={false} style={[{ width: 7, height: 7, borderRadius: 4, marginHorizontal: 4, backgroundColor: '#2563eb' }, animated]} />;
 };
 
 // Swipeable illustrations for Home. Cards whose picture fails to load are left out.
@@ -153,7 +162,7 @@ export const IllustrationCarousel: React.FC<Props> = ({ items, onOpen }) => {
   if (shown.length === 0) return null;
   // Its own fade-in: a flattened (hardware-layer) wrapper would cut the glow off at the edges.
   return (
-    <Animated.View entering={FadeInDown.duration(500).delay(60).reduceMotion(ReduceMotion.System)} style={{ marginHorizontal: -18 }}>
+    <CarouselAppear>
       <Animated.ScrollView
         ref={scrollRef}
         horizontal
@@ -175,6 +184,6 @@ export const IllustrationCarousel: React.FC<Props> = ({ items, onOpen }) => {
           {shown.map((item, index) => <Dot key={item.TermId} index={index} step={step} scrollX={scrollX} />)}
         </S.View>
       )}
-    </Animated.View>
+    </CarouselAppear>
   );
 };

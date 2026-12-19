@@ -121,6 +121,8 @@ export interface NewTerm extends RootTerm {
 export interface IllustratedTerm extends IndexTerm {
   ChapterTitle: string;
   Illustration: string;
+  // Dr. Oliva's featured terms (e.g. Angina pectoris): always first on Home.
+  Featured?: boolean;
 }
 
 export const studyApi = {

@@ -18,6 +18,10 @@ export const SingInForm: SFC = ({ClassName}) => {
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const passwordRef = useRef<TextInput>(null)
   const { control, handleSubmit, formState: { errors } } = useForm({resolver: yupResolver(signInValidator)});
+  // On success this screen is left exactly once (AuthRedirect moves to Home when the token
+  // appears) and the button stays on "Signing in..." until the screen is gone. Changing the
+  // button, or switching to Home twice, while the screen was being removed crashed Android
+  // in 10.3.0 ("View already has a parent ... LinearGradientView").
   const onSubmit = async (data: any) => {
     try {
       setIsLoading(true)
@@ -26,13 +30,13 @@ export const SingInForm: SFC = ({ClassName}) => {
       if (response.data) {
         const { user, accessToken, refreshToken } = response.data;
         setAuth({ user, accessToken, roles: user?.AccountType ? [user.AccountType as any] : [], refreshToken });
-        router.replace(RoutesChannel.HOME);
-      } else setErrorMessage(response.message)
+        return;
+      }
+      setErrorMessage(response.message)
     } catch (error: any) {
       setErrorMessage(errorMessageFrom(error));
-    } finally {
-      setIsLoading(false)
     }
+    setIsLoading(false)
   };
 
   return (

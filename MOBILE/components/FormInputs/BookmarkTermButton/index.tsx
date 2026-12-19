@@ -1,7 +1,6 @@
 import { showDialog } from '@/components/Dialog';
 import { SFC, TermButtonProps, TermStatus } from "@/types";
 import React, { useMemo, useCallback, useRef, useState, memo } from "react";
-import { renderStatus } from "@/utils";
 import * as S from '@/styles';
 import { BookmarkIcon } from '@/constants';
 import { useAuth } from "@/hooks";
@@ -14,10 +13,12 @@ import { errorMessageFrom } from "@/utils/errors";
 import { NoteSheet } from "../../Notes";
 import { confirmUnbookmark } from "@/utils/confirmUnbookmark";
 
-// One bookmarked term on the Bookmarks screen: a slim row that opens the term. The round
-// note button is filled (with a dot) when the term has a note and opens the notes panel;
-// the full note is shown on the term's own page.
-const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
+// One bookmarked term on the Bookmarks screen: a light row inside its volume's card, with a dot
+// in the volume's colour. The round note button is filled (with a dot) when the term has a note
+// and opens the notes panel; the bookmark icon removes the bookmark (after asking).
+const BookmarkTermButtonComponent: SFC<TermButtonProps & { Accent?: string; Divider?: boolean; Number?: number }> = ({
+  Accent = '#2563eb',
+  Divider = false,
   ClassName,
   Text = 'NA',
   IsChapter = false,
@@ -28,7 +29,6 @@ const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
   OnRefresh,
   OnUnbookmark,
 }) => {
-  const status = renderStatus(Status, IsChapter);
   const { auth } = useAuth();
   const UserId = useMemo(() => auth?.user?.Id ?? 0, [auth]);
   const { updateBookmarkStatus, incrementBookmarkVersion } = useBookmarkContext();
@@ -68,34 +68,35 @@ const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
 
   return (
     <>
-      <S.TouchableOpacity onPress={OnPress} disabled={Disabled} activeOpacity={0.85}>
-        <S.View className={`${ClassName ?? ''} w-full rounded-xl mb-2 ${status.BgColor} flex-row items-center min-h-12 py-1`}>
-          <S.Text className={`flex-1 ml-5 mr-2 ${status.TextColor} text-medium font-psemibold`} numberOfLines={1} style={{ fontFamily: 'Poppins_600SemiBold' }}>
-            {displayText}
-          </S.Text>
-
-          <TouchableOpacity
-            onPress={(e) => { e.stopPropagation(); setOpen(true); }}
-            activeOpacity={0.7}
-            hitSlop={8}
-            style={[styles.noteBtn, hasNote ? styles.noteBtnOn : styles.noteBtnOff]}
-            accessibilityRole="button"
-            accessibilityLabel={`${hasNote ? 'Edit your note' : 'Add a note'} for ${displayText}`}
-          >
-            <MaterialCommunityIcons name={hasNote ? 'notebook-edit' : 'notebook-plus-outline'} size={19} color={hasNote ? '#1d4ed8' : '#ffffff'} />
-            {hasNote && <View style={styles.dot} />}
-          </TouchableOpacity>
-
-          <Pressable
-            onPress={handleUnbookmark}
-            disabled={Disabled}
-            hitSlop={8}
-            style={{ height: 44, paddingLeft: 8, paddingRight: 14, justifyContent: 'center' }}
-            accessibilityRole="button"
-            accessibilityLabel={`Remove bookmark: ${displayText}`}
-          >
-            <S.Image source={BookmarkIcon} className="w-[25px] h-[25px]" style={{ tintColor: status.IconColor }} />
-          </Pressable>
+      <S.TouchableOpacity onPress={OnPress} disabled={Disabled} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Open ${displayText}`}>
+        <S.View className={`${ClassName ?? ''} w-full flex-row items-center`}>
+          <S.View className={`flex-1 flex-row items-center pl-2 min-h-[50px] ${Divider ? 'border-t border-slate-100 dark:border-slate-800' : ''}`}>
+            <S.Text className="flex-1 mr-2 text-[15px] text-blue-950 dark:text-slate-100" numberOfLines={2} style={{ fontFamily: 'Poppins_500Medium' }}>
+              {displayText}
+            </S.Text>
+            {/* Note button, next to the bookmark: filled blue (with a dot) when the term has a note. */}
+            <TouchableOpacity
+              onPress={(e) => { e.stopPropagation(); setOpen(true); }}
+              activeOpacity={0.7}
+              hitSlop={8}
+              style={[styles.noteBtn, hasNote ? styles.noteBtnOn : styles.noteBtnOff]}
+              accessibilityRole="button"
+              accessibilityLabel={`${hasNote ? 'Edit your note' : 'Add a note'} for ${displayText}`}
+            >
+              <MaterialCommunityIcons name={hasNote ? 'notebook-edit' : 'notebook-plus-outline'} size={17} color={hasNote ? '#ffffff' : '#1d4ed8'} />
+              {hasNote && <View style={styles.dot} />}
+            </TouchableOpacity>
+            <Pressable
+              onPress={handleUnbookmark}
+              disabled={Disabled}
+              hitSlop={8}
+              style={{ height: 44, paddingLeft: 10, paddingRight: 2, justifyContent: 'center' }}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove bookmark: ${displayText}`}
+            >
+              <S.Image source={BookmarkIcon} className="w-[20px] h-[20px]" style={{ tintColor: '#1d4ed8' }} />
+            </Pressable>
+          </S.View>
         </S.View>
       </S.TouchableOpacity>
       <NoteSheet visible={open} termId={TermId} termName={displayText} chapterId={Number((data as any)?.ChapterId) || undefined} volume={(data as any)?.chapterTitle || undefined} onClose={() => setOpen(false)} />
@@ -104,10 +105,10 @@ const BookmarkTermButtonComponent: SFC<TermButtonProps> = ({
 };
 
 const styles = StyleSheet.create({
-  noteBtn: { height: 36, width: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  noteBtnOff: { backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
-  noteBtnOn: { backgroundColor: '#ffffff' },
-  dot: { position: 'absolute', top: 1, right: 1, height: 10, width: 10, borderRadius: 5, backgroundColor: '#22d3ee', borderWidth: 2, borderColor: '#ffffff' },
+  noteBtn: { height: 34, width: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  noteBtnOff: { backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#dbeafe' },
+  noteBtnOn: { backgroundColor: '#1d4ed8' },
+  dot: { position: 'absolute', top: 0, right: 0, height: 10, width: 10, borderRadius: 5, backgroundColor: '#22d3ee', borderWidth: 2, borderColor: '#ffffff' },
 });
 
 export const BookmarkTermButton = memo(BookmarkTermButtonComponent);

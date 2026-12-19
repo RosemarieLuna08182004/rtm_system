@@ -27,7 +27,7 @@ export const SkeletonButton = () => {
   });
 
   return (
-    <Animated.View style={[styles.button, { backgroundColor: interpolateBackground }]}>
+    <Animated.View collapsable={false} style={[styles.button, { backgroundColor: interpolateBackground }]}>
       <View style={styles.buttonContent} />
     </Animated.View>
   );

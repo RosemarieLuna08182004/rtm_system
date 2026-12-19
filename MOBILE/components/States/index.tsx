@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator } from 'react-native';
-import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
+import { useAppear } from '@/components/Motion/useAppear';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as S from '@/styles';
 import { SFC } from '@/types';
@@ -40,6 +41,7 @@ export const StateView: SFC<StateViewProps> = ({ ClassName, Kind, Title, Message
   const isError = Kind === 'error';
   const icon = Icon ?? (Kind === 'loading' ? undefined : DEFAULT_ICONS[Kind]);
   const buttonLabel = isError && OnRetry ? 'Try again' : ActionLabel;
+  const appear = useAppear({ duration: 300, distance: 0 });
   const onButton = isError && OnRetry ? OnRetry : OnAction;
 
   return (
@@ -48,7 +50,7 @@ export const StateView: SFC<StateViewProps> = ({ ClassName, Kind, Title, Message
       accessibilityLiveRegion={isError ? 'assertive' : 'polite'}
       accessibilityRole={isError ? 'alert' : undefined}
     >
-      <Animated.View entering={FadeIn.duration(300).reduceMotion(ReduceMotion.System)} style={{ alignItems: 'center', maxWidth: 360 }}>
+      <Animated.View collapsable={false} style={[{ alignItems: 'center', maxWidth: 360 }, appear]}>
         {Kind === 'loading' ? (
           <ActivityIndicator size="large" color={isDark ? '#60a5fa' : '#1d4ed8'} />
         ) : (

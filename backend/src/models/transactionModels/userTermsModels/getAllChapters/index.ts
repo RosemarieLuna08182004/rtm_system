@@ -283,13 +283,22 @@ export const getNewTermsModel = async (UserId: number, Limit: number): Promise<M
   }
 };
 
+// Terms Dr. Oliva wants on Home every day: always first in the carousel (when their volume is unlocked).
+export const FEATURED_ILLUSTRATIONS = ["angina pectoris"];
+const featuredRank = (term: unknown) => {
+  const i = FEATURED_ILLUSTRATIONS.indexOf(String(term ?? "").trim().toLowerCase());
+  return i === -1 ? FEATURED_ILLUSTRATIONS.length : i;
+};
+
 // Illustrated terms from the caller's unlocked chapters, in a daily order, for the Home carousel.
+// Featured terms come first; the rest follow in the day's order.
 export const getIllustrationsModel = async (UserId: number, Limit: number, Day: string): Promise<ModelResponse> => {
   try {
     const chapters = await getChapterStatuses(UserId);
     const rows = await GetService.byFields(UserTermsQuery.q028, ["Day"], [String], [Day]);
+    const ordered = [...(rows ?? [])].sort((a: any, b: any) => featuredRank(a.Term) - featuredRank(b.Term));
     const terms = [];
-    for (const row of rows ?? []) {
+    for (const row of ordered) {
       const chapter = chapters.get(Number(row.ChapterId));
       if (chapter?.Status !== "Unlock") continue;
       terms.push({
@@ -298,6 +307,8 @@ export const getIllustrationsModel = async (UserId: number, Limit: number, Day: 
         ChapterId: Number(row.ChapterId),
         ChapterTitle: chapter.Title,
         Illustration: String(row.Illustration),
+        // Marked so the app keeps it first, ahead of the student's own Home picks.
+        ...(featuredRank(row.Term) < FEATURED_ILLUSTRATIONS.length ? { Featured: true } : {}),
       });
       if (terms.length >= Limit) break;
     }

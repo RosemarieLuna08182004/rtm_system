@@ -172,13 +172,13 @@ const ZoomStage: React.FC<{ uri: string; onClose: () => void }> = ({ uri, onClos
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, backdropStyle]} />
+      <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, backdropStyle]} />
       <GestureDetector gesture={gestures}>
         <View style={styles.stage} collapsable={false}>
           {failed ? (
             <Text style={styles.failed}>This illustration could not be loaded.</Text>
           ) : (
-            <Animated.View style={[{ width: cw, height: ch }, imageStyle]}>
+            <Animated.View collapsable={false} style={[{ width: cw, height: ch }, imageStyle]}>
               <Image
                 source={{ uri }}
                 style={{ width: '100%', height: '100%' }}

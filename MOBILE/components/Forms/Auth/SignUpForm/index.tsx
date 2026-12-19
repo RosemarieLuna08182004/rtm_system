@@ -59,8 +59,10 @@ export const SignUpForm: SFC = ({ClassName}) => {
             refreshToken
           });
           
-          // Redirect to home/dashboard
-          router.replace(RoutesChannel.HOME);
+          // AuthRedirect moves to Home once the token appears. Leave the button as it is
+          // (no second navigation, no state change) while this screen is removed: doing
+          // either crashed Android in 10.3.0.
+          return;
         } else {
           // If auto-login fails, redirect to sign-in
           showMessage('Account created successfully! Please sign in.', ToastType.success);
@@ -75,9 +77,8 @@ export const SignUpForm: SFC = ({ClassName}) => {
       const errorMsg = errorMessageFrom(error);
       setErrorMessage(errorMsg);
       showMessage(errorMsg, ToastType.error);
-    } finally {
-      setIsLoading(false);
     }
+    setIsLoading(false);
   };
 
   return (
