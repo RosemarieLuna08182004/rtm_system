@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, StatusBar, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
   Easing,
   runOnJS,
   useAnimatedReaction,
@@ -60,7 +61,13 @@ const ZoomStage: React.FC<{ uri: string; onClose: () => void }> = ({ uri, onClos
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const closeY = useSharedValue(0); // swipe-down-to-close offset
-  const start = useSharedValue({ s: 1, x: 0, y: 0, fx: 0, fy: 0 });
+  // Gestures move the picture by the change since the previous frame (not from where the
+  // gesture began), so a finger landing or lifting mid-gesture can never make it jump.
+  const pinching = useSharedValue(false);
+  const rawScale = useSharedValue(1); // pinch scale before the soft stretch at the limits
+  const pinchBase = useSharedValue(1);
+  const prev = useSharedValue({ fx: 0, fy: 0, n: 0, px: 0, py: 0 });
+  const closing = useSharedValue(false); // this drag is a swipe-to-close
 
   const maxX = (s: number) => {
     'worklet';
@@ -89,24 +96,49 @@ const ZoomStage: React.FC<{ uri: string; onClose: () => void }> = ({ uri, onClos
     (now, before) => { if (now !== before) runOnJS(setPct)(now); },
   );
 
+  // Soft stretch past the zoom limits.
+  const soft = (s: number) => {
+    'worklet';
+    if (s < MIN) return MIN - (MIN - s) * 0.4;
+    if (s > MAX) return MAX + (s - MAX) * 0.25;
+    return s;
+  };
+
   const pinch = Gesture.Pinch()
     .onStart((e) => {
-      start.value = { s: scale.value, x: tx.value, y: ty.value, fx: e.focalX - W / 2, fy: e.focalY - H / 2 };
+      pinching.value = true;
+      // Stop any glide or spring still running, and put back a half-done swipe-to-close.
+      cancelAnimation(scale); cancelAnimation(tx); cancelAnimation(ty);
+      if (closeY.value !== 0) closeY.value = withSpring(0, SPRING);
+      closing.value = false;
+      rawScale.value = scale.value;
+      pinchBase.value = 1;
+      prev.value = { ...prev.value, fx: e.focalX - W / 2, fy: e.focalY - H / 2, n: e.numberOfPointers };
     })
     .onUpdate((e) => {
-      const st = start.value;
-      // Soft stretch past the limits.
-      let s = st.s * e.scale;
-      if (s < MIN) s = MIN - (MIN - s) * 0.4;
-      if (s > MAX) s = MAX + (s - MAX) * 0.25;
-      const k = s / st.s;
       const fx = e.focalX - W / 2;
       const fy = e.focalY - H / 2;
+      const p = prev.value;
+      const ds = pinchBase.value > 0 ? e.scale / pinchBase.value : 1;
+      pinchBase.value = e.scale;
+      if (e.numberOfPointers !== p.n) {
+        // A finger landed or lifted: the centre point leaps, so take it as the new
+        // reference instead of moving the picture.
+        prev.value = { ...p, fx, fy, n: e.numberOfPointers };
+        return;
+      }
+      rawScale.value = rawScale.value * ds;
+      const s = soft(rawScale.value);
+      const k = s / scale.value;
+      // Keep the spot under the fingers under the fingers, and follow them as they move.
+      tx.value = fx - (p.fx - tx.value) * k;
+      ty.value = fy - (p.fy - ty.value) * k;
       scale.value = s;
-      tx.value = fx - (st.fx - st.x) * k;
-      ty.value = fy - (st.fy - st.y) * k;
+      prev.value = { ...p, fx, fy };
     })
-    .onEnd(() => {
+    .onFinalize(() => {
+      if (!pinching.value) return;
+      pinching.value = false;
       const s = clamp(scale.value, MIN, MAX);
       scale.value = withSpring(s, SPRING);
       tx.value = withSpring(clamp(tx.value, -maxX(s), maxX(s)), SPRING);
@@ -114,25 +146,35 @@ const ZoomStage: React.FC<{ uri: string; onClose: () => void }> = ({ uri, onClos
     });
 
   const pan = Gesture.Pan()
-    .maxPointers(1)
-    .onStart(() => {
-      start.value = { ...start.value, x: tx.value, y: ty.value };
+    .averageTouches(true)
+    .onStart((e) => {
+      closing.value = scale.value <= 1.01 && !pinching.value;
+      prev.value = { ...prev.value, px: e.translationX, py: e.translationY };
+      if (!closing.value) { cancelAnimation(tx); cancelAnimation(ty); }
     })
     .onUpdate((e) => {
-      if (scale.value <= 1.01) {
+      const dx = e.translationX - prev.value.px;
+      const dy = e.translationY - prev.value.py;
+      prev.value = { ...prev.value, px: e.translationX, py: e.translationY };
+      if (pinching.value) return; // the pinch moves the picture while two fingers are down
+      if (closing.value) {
         // Not zoomed: drag down (or up) to close.
-        closeY.value = e.translationY;
+        closeY.value = closeY.value + dy;
         return;
       }
+      if (scale.value <= 1.01) return;
       const s = scale.value;
       const mx = maxX(s);
       const my = maxY(s);
-      const rubber = (v: number, m: number) => (v > m ? m + (v - m) * 0.35 : v < -m ? -m + (v + m) * 0.35 : v);
-      tx.value = rubber(start.value.x + e.translationX, mx);
-      ty.value = rubber(start.value.y + e.translationY, my);
+      // Move by this frame's change; past the edges it moves less (soft edge).
+      const over = (v: number, m: number) => Math.abs(v) > m;
+      tx.value = tx.value + (over(tx.value, mx) ? dx * 0.35 : dx);
+      ty.value = ty.value + (over(ty.value, my) ? dy * 0.35 : dy);
     })
     .onEnd((e) => {
-      if (scale.value <= 1.01) {
+      if (pinching.value) return; // the pinch's own ending settles the picture
+      if (closing.value) {
+        closing.value = false;
         if (Math.abs(closeY.value) > 120 || Math.abs(e.velocityY) > 900) {
           const dir = Math.sign(closeY.value || e.velocityY) || 1;
           closeY.value = withTiming(dir * H, { duration: 220 }, () => { runOnJS(onClose)(); });

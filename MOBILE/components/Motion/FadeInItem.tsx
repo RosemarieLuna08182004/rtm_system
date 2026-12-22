@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
+import { StyleProp, View, ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useAppear } from './useAppear';
 
@@ -20,12 +20,10 @@ let screenOpenedAt = 0;
 // Called by the navigation layer whenever the visible screen changes.
 export const markScreenOpened = () => { screenOpenedAt = Date.now(); };
 
-// Slides content up into place while it fades in. Skipped when the phone asks for less motion.
-export const FadeInItem: React.FC<Props> = ({ index = 0, style, children }) => {
-  // Decided once, when the row first mounts, so a row never switches between the two.
-  const animate = useRef(index < MAX_ANIMATED_INDEX && Date.now() - screenOpenedAt < OPENING_WINDOW_MS).current;
+// The fading version: only the first rows of a freshly opened screen use it.
+const Fading: React.FC<Props> = ({ index = 0, style, children }) => {
   // Opacity/transform only (see useAppear): Reanimated's entering animations crashed Android.
-  const appear = useAppear({ delay: index * 45, enabled: animate });
+  const appear = useAppear({ delay: index * 45 });
   return (
     <Animated.View collapsable={false}
       style={[style, appear]}
@@ -36,4 +34,14 @@ export const FadeInItem: React.FC<Props> = ({ index = 0, style, children }) => {
       {children}
     </Animated.View>
   );
+};
+
+// Slides content up into place while it fades in. Skipped when the phone asks for less motion.
+// Every other row is a plain view with no animation work at all, which keeps long lists
+// (hundreds of terms) light while scrolling.
+export const FadeInItem: React.FC<Props> = (props) => {
+  // Decided once, when the row first mounts, so a row never switches between the two.
+  const animate = useRef((props.index ?? 0) < MAX_ANIMATED_INDEX && Date.now() - screenOpenedAt < OPENING_WINDOW_MS).current;
+  if (animate) return <Fading {...props} />;
+  return <View collapsable={false} style={props.style}>{props.children}</View>;
 };
