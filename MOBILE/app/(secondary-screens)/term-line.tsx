@@ -45,7 +45,7 @@ export default function TermDetailScreen() {
 					</S.View>
 					<S.View className="flex-row items-center">
 						<S.TouchableOpacity
-							// Opened from the widget there may be nothing to go back to.
+							// Opened from a link there may be nothing to go back to.
 							onPress={() => (router.canGoBack() ? router.back() : router.replace("/home"))}
 							className="h-12 w-12 rounded-full items-center justify-center bg-white/15 border border-white/20"
 							accessibilityRole="button"

@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import { useAuth } from "./useAuth";
 import { clearSecureAuth, removeItem } from '@/utils';
 import { authInitial } from "@/shared";
-import { clearWidget } from "@/widgets/sync";
 import { clearOffline } from "@/utils/offlineCache";
 
 export const useSignOut = () => {
@@ -16,8 +15,8 @@ export const useSignOut = () => {
         try {
             await clearSecureAuth();
             await Promise.all(["auth", "token", "user"].map((key) => removeItem(key)));
-            // The home-screen widget shows this account's terms, so empty it too.
-            await clearWidget();
+            // Left behind by versions up to 10.3.2, which had a home-screen widget.
+            await Promise.all(["widget.snapshot.v1", "widget.shuffle.v1"].map((key) => removeItem(key)));
             // Saved offline copies belong to this account.
             await clearOffline();
         } catch (error: any) {

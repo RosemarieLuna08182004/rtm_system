@@ -15,12 +15,6 @@ interface Faq {
 
 const FAQS: { section: string; items: Faq[] }[] = [
 	{
-		section: 'Home-screen widget',
-		items: [
-			{ q: 'How do I add the home-screen widget?', a: 'On Android, touch and hold an empty spot on your home screen, tap Widgets, find Roots and Morphology, and drag the widget onto your home screen. It shows a term of the day and your last viewed term. Open the app once after adding it so it can load your terms.' },
-		],
-	},
-	{
 		section: 'Account',
 		items: [
 			{ q: 'I forgot my password. What do I do?', a: 'On the sign-in screen tap “Forgot password”, enter your email, and we’ll send you a code to set a new password.' },

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from "react"
+import React, { useCallback, useMemo, useRef } from "react"
 import { RefreshControl } from "react-native"
 import { useFocusEffect, useRouter } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -7,13 +7,12 @@ import * as S from '@/styles'
 import { FadeInItem, StateView } from "@/components"
 import { BookmarkStrip } from "@/components/Home/BookmarkStrip"
 import { IllustrationCarousel } from "@/components/Home/IllustrationCarousel"
-import { dayKey, pickForDay } from "@/utils/termOfTheDay"
-import { syncWidget } from "@/widgets/sync"
+import { dayKey } from "@/utils/termOfTheDay"
 import { RequireAuth, useBookmarkContext, useStudy, useThemeColors } from "@/context"
 import { useAuth, useGetMyBookmarks, useTermIndex } from "@/hooks"
 import { useApiQuery } from "@/hooks/api/useApiQuery"
 import { RLogoWhiteIcon, RoutesChannel } from "@/constants"
-import { IllustratedTerm, IndexTerm, studyApi } from "@/services/api"
+import { IllustratedTerm, studyApi } from "@/services/api"
 import { useTabBarSpace } from '@/components/Navigation/FloatingTabBar';
 import { orderForHome, useHomePicks } from '@/context/HomePicks';
 
@@ -37,10 +36,6 @@ const STEPS: React.ReactNode[] = [
 	<>Read the root, morphology and definition, then <Bold>bookmark</Bold> the important ones.</>,
 ]
 
-// Same term for everyone on a given day, different each day.
-const termOfTheDay = (terms: IndexTerm[], unlockedChapters: Set<number>): IndexTerm | undefined =>
-	pickForDay(terms.filter((t) => unlockedChapters.has(t.ChapterId)))
-
 const SectionTitle: React.FC<{ title: string; action?: string; onAction?: () => void }> = ({ title, action, onAction }) => {
 	const theme = useThemeColors()
 	return (
@@ -62,7 +57,7 @@ export default function Home() {
 	const insets = useSafeAreaInsets()
 	const { auth } = useAuth()
 	const { chapters, terms, chapterById, loading, error, refetch } = useTermIndex()
-	const { recent, viewedSet } = useStudy()
+	const { recent } = useStudy()
 	const userId: number = auth?.user?.Id ?? 0
 
 	// Today's illustrations for the carousel (same selection all day).
@@ -88,14 +83,7 @@ export default function Home() {
 	const bookmarks = useMemo(() => groups.flatMap((g) => g.terms.map((t) => ({ ...t, ChapterTitle: g.Title }))).slice(0, 8), [groups])
 
 	const firstName = String(auth?.user?.Name ?? '').trim().split(/\s+/)[0]
-	const unlocked = useMemo(() => new Set(chapters.filter((c) => c.Status === 'Unlock').map((c) => c.ChapterId)), [chapters])
-	const daily = useMemo(() => termOfTheDay(terms, unlocked), [terms, unlocked])
 	const continueTerm = recent[0]
-
-	// Keep the home-screen widget up to date: today's term, progress, recent terms.
-	useEffect(() => {
-		if (terms.length) syncWidget({ chapters, terms, unlocked, viewedSet, recent, daily })
-	}, [terms, chapters, unlocked, viewedSet, recent, daily])
 
 	const openTerm = (TermId: number, ChapterId: number, name = '') => {
 		// Names go along so the term screen header fills in before the term loads.

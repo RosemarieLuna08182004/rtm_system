@@ -8,7 +8,7 @@
     "newArchEnabled": true,
     "name": "Roots and Morphology",
     "slug": "roots-and-morphology",
-    "version": "10.3.2",
+    "version": "10.3.3",
     "orientation": "portrait",
     "icon": "./assets/icons/NewIcons/Roots_and_Morphology_Icon.png",
     "scheme": "roots-and-morphology",
@@ -29,26 +29,6 @@
       }
     },
     "plugins": [
-      [
-        "react-native-android-widget",
-        {
-          "widgets": [
-            {
-              "name": "TermOfTheDay",
-              "label": "Term of the day",
-              "description": "Today's term with its word parts, your streak, progress and recent terms. Resize it to show more.",
-              "minWidth": "110dp",
-              "minHeight": "40dp",
-              "targetCellWidth": 4,
-              "targetCellHeight": 2,
-              "maxResizeWidth": "720dp",
-              "maxResizeHeight": "720dp",
-              "resizeMode": "horizontal|vertical",
-              "updatePeriodMillis": 1800000
-            }
-          ]
-        }
-      ],
       [
         "expo-build-properties",
         {
